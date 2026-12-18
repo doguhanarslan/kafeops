@@ -1,5 +1,6 @@
 using Api.Auth;
 using Api.Catalog;
+using Api.Notifications;
 using Api.Shortages;
 using Api.Tenancy;
 using Core;
@@ -14,6 +15,7 @@ var connectionString = builder.Configuration.GetConnectionString("Default")
 builder.Services.AddCore(connectionString);
 builder.Services.AddShortageModule();
 builder.Services.AddAuth(builder.Configuration);
+builder.Services.AddPush(builder.Configuration);
 builder.Services.AddValidation();
 
 var app = builder.Build();
@@ -30,6 +32,7 @@ app.MapGet("/health", async (AppDbContext db, CancellationToken ct) =>
 app.MapAuthEndpoints();
 app.MapTenancyEndpoints();
 app.MapStaffEndpoints();
+app.MapDeviceEndpoints();
 app.MapCatalogEndpoints();
 app.MapShortageEndpoints();
 

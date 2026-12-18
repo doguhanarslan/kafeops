@@ -14,30 +14,6 @@ namespace Api.Tests;
 
 public class ShortageTests(TestApp app) : IClassFixture<TestApp>
 {
-    private sealed record Team(HttpClient Owner, HttpClient Manager, HttpClient Staff, List<ProductResponse> Products, Guid BranchId)
-    {
-        public Guid Milk => Products.Single(p => p.Name == "Süt").Id;
-        public Guid Cups => Products.Single(p => p.Name == "Soğuk Bardak").Id;
-    }
-
-    private async Task<Team> NewTeamAsync()
-    {
-        var (owner, branch) = await app.NewOwnerAsync();
-        var manager = await app.NewPendingAsync(branch, Role.Manager);
-        await ApproveMemberAsync(owner);
-        var staff = await app.NewPendingAsync(branch, Role.Staff);
-        await ApproveMemberAsync(manager);
-        var products = await (await staff.GetAsync("/products")).ReadAsync<List<ProductResponse>>();
-        return new Team(owner, manager, staff, products, branch.BranchId);
-
-        static async Task ApproveMemberAsync(HttpClient client)
-        {
-            var members = await (await client.GetAsync("/staff")).ReadAsync<List<StaffMemberResponse>>();
-            var id = members.Single(m => m.Status == MembershipStatus.Pending).MembershipId;
-            (await client.PostAsync($"/staff/{id}/approve", null)).EnsureSuccessStatusCode();
-        }
-    }
-
     private static Task<HttpResponseMessage> PostReportAsync(
         HttpClient client, Guid productId, ShortageLevel level = ShortageLevel.Low, decimal quantity = 1) =>
         client.PostAsJsonAsync("/shortages", new ReportShortageRequest(productId, level, quantity));
@@ -62,7 +38,7 @@ public class ShortageTests(TestApp app) : IClassFixture<TestApp>
     [Fact]
     public async Task Report_goes_from_reported_to_received()
     {
-        var team = await NewTeamAsync();
+        var team = await app.NewTeamAsync();
 
         var report = await ReportAsync(team.Staff, team.Milk, quantity: 5);
         Assert.Equal((ShortageStatus.Reported, 5m, null), (report.Status, report.RequestedQty, report.ApprovedQty));
@@ -88,7 +64,7 @@ public class ShortageTests(TestApp app) : IClassFixture<TestApp>
     [Fact]
     public async Task Approving_without_a_quantity_keeps_the_requested_one()
     {
-        var team = await NewTeamAsync();
+        var team = await app.NewTeamAsync();
         var report = await ReportAsync(team.Staff, team.Milk, quantity: 3);
 
         await ApproveAsync(team.Manager, report.Id);
@@ -101,7 +77,7 @@ public class ShortageTests(TestApp app) : IClassFixture<TestApp>
     [Fact]
     public async Task Managers_own_report_is_approved_automatically()
     {
-        var team = await NewTeamAsync();
+        var team = await app.NewTeamAsync();
 
         var report = await ReportAsync(team.Manager, team.Milk, quantity: 4);
 
@@ -111,7 +87,7 @@ public class ShortageTests(TestApp app) : IClassFixture<TestApp>
     [Fact]
     public async Task Simultaneous_reports_of_one_product_create_a_single_report()
     {
-        var team = await NewTeamAsync();
+        var team = await app.NewTeamAsync();
 
         var responses = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => PostReportAsync(team.Staff, team.Milk)));
 
@@ -128,7 +104,7 @@ public class ShortageTests(TestApp app) : IClassFixture<TestApp>
     [Fact]
     public async Task Out_upgrades_an_open_low_report_once()
     {
-        var team = await NewTeamAsync();
+        var team = await app.NewTeamAsync();
         var low = await ReportAsync(team.Staff, team.Milk, ShortageLevel.Low, 5);
 
         var upgraded = await ReportAsync(team.Staff, team.Milk, ShortageLevel.Out);
@@ -141,7 +117,7 @@ public class ShortageTests(TestApp app) : IClassFixture<TestApp>
     [Fact]
     public async Task Roles_are_enforced()
     {
-        var team = await NewTeamAsync();
+        var team = await app.NewTeamAsync();
         var report = await ReportAsync(team.Staff, team.Milk);
 
         Assert.Equal(HttpStatusCode.Forbidden, (await PostReportAsync(team.Owner, team.Cups)).StatusCode);
@@ -161,7 +137,7 @@ public class ShortageTests(TestApp app) : IClassFixture<TestApp>
     [Fact]
     public async Task Order_list_groups_approved_items_by_supplier()
     {
-        var team = await NewTeamAsync();
+        var team = await app.NewTeamAsync();
         var supplier = await (await team.Manager.PostAsJsonAsync("/suppliers",
             new SupplierRequest("Sütçü", SupplierType.External, "05321234567"))).ReadAsync<SupplierResponse>();
         (await team.Manager.PutAsJsonAsync($"/products/{team.Milk}",
@@ -185,7 +161,7 @@ public class ShortageTests(TestApp app) : IClassFixture<TestApp>
     [Fact]
     public async Task Summary_counts_the_month_in_turkish_time_without_rejected_reports()
     {
-        var team = await NewTeamAsync();
+        var team = await app.NewTeamAsync();
         using (var scope = app.Services.CreateScope())
         {
             scope.ServiceProvider.GetRequiredService<BranchContext>().BranchId = team.BranchId;
@@ -226,8 +202,8 @@ public class ShortageTests(TestApp app) : IClassFixture<TestApp>
     [Fact]
     public async Task Invalid_products_and_quantities_are_rejected()
     {
-        var team = await NewTeamAsync();
-        var other = await NewTeamAsync();
+        var team = await app.NewTeamAsync();
+        var other = await app.NewTeamAsync();
         var otherReport = await ReportAsync(other.Staff, other.Milk);
         (await team.Manager.PutAsJsonAsync($"/products/{team.Cups}",
             new ProductRequest("Soğuk Bardak", "Ambalaj & Sarf", Unit.Pack, null, IsActive: false))).EnsureSuccessStatusCode();
@@ -243,7 +219,7 @@ public class ShortageTests(TestApp app) : IClassFixture<TestApp>
     [Fact]
     public async Task Quantity_defaults_to_one()
     {
-        var team = await NewTeamAsync();
+        var team = await app.NewTeamAsync();
 
         var response = await team.Staff.PostAsJsonAsync("/shortages", new { productId = team.Milk, level = "Out" });
 

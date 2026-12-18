@@ -62,12 +62,15 @@ public static class ShortageEndpoints
     }
 
     private static async Task<IResult> Report(
-        ReportShortageRequest request, ClaimsPrincipal principal, ShortageService service, AppDbContext db, CancellationToken ct)
+        ReportShortageRequest request, ClaimsPrincipal principal, ShortageService service, ShortageNotifications notifications,
+        AppDbContext db, CancellationToken ct)
     {
         var (outcome, id) = await service.ReportAsync(
             principal.GetUserId(), request.ProductId!.Value, request.Level!.Value, request.Quantity, request.Note, ct);
         if (outcome == ReportOutcome.ProductNotFound)
             return Results.NotFound(new ApiError("product_not_found"));
+        if (outcome != ReportOutcome.Duplicate && request.Level == ShortageLevel.Out)
+            await notifications.OutReportedAsync(id, principal.GetUserId());
 
         var report = await Project(db, db.Set<ShortageReport>().Where(r => r.Id == id)).SingleAsync(ct);
         return outcome == ReportOutcome.Duplicate
@@ -134,11 +137,23 @@ public static class ShortageEndpoints
     }
 
     private static async Task<IResult> Approve(
-        Guid id, ApproveShortageRequest request, ClaimsPrincipal principal, ShortageService service, AppDbContext db, CancellationToken ct) =>
-        await TransitionResult(await service.ApproveAsync(id, principal.GetUserId(), request.Quantity, ct), id, db, ct);
+        Guid id, ApproveShortageRequest request, ClaimsPrincipal principal, ShortageService service,
+        ShortageNotifications notifications, AppDbContext db, CancellationToken ct)
+    {
+        var changed = await service.ApproveAsync(id, principal.GetUserId(), request.Quantity, ct);
+        if (changed)
+            await notifications.DecidedAsync(id, approved: true);
+        return await TransitionResult(changed, id, db, ct);
+    }
 
-    private static async Task<IResult> Reject(Guid id, ShortageService service, AppDbContext db, CancellationToken ct) =>
-        await TransitionResult(await service.RejectAsync(id, ct), id, db, ct);
+    private static async Task<IResult> Reject(
+        Guid id, ShortageService service, ShortageNotifications notifications, AppDbContext db, CancellationToken ct)
+    {
+        var changed = await service.RejectAsync(id, ct);
+        if (changed)
+            await notifications.DecidedAsync(id, approved: false);
+        return await TransitionResult(changed, id, db, ct);
+    }
 
     private static async Task<IResult> Receive(Guid id, ShortageService service, AppDbContext db, CancellationToken ct) =>
         await TransitionResult(await service.ReceiveAsync(id, ct), id, db, ct);
