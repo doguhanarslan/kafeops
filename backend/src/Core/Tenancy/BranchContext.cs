@@ -13,4 +13,7 @@ public interface IBranchScoped
 public class BranchContext
 {
     public Guid? BranchId { get; set; }
+
+    /// <summary>The caller's role in <see cref="BranchId"/>.</summary>
+    public Role? Role { get; set; }
 }

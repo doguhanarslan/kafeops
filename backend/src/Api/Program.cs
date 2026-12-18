@@ -27,5 +27,6 @@ app.MapGet("/health", async (AppDbContext db, CancellationToken ct) =>
 
 app.MapAuthEndpoints();
 app.MapTenancyEndpoints();
+app.MapStaffEndpoints();
 
 app.Run();

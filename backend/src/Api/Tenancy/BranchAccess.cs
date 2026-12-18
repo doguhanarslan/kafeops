@@ -26,7 +26,8 @@ public static class BranchAccess
                 return Results.BadRequest(new ApiError("branch_required"));
 
             // Entered before the lookup so the query filter applies to it; nothing else has run yet.
-            http.RequestServices.GetRequiredService<BranchContext>().BranchId = branchId;
+            var current = http.RequestServices.GetRequiredService<BranchContext>();
+            current.BranchId = branchId;
             var userId = http.User.GetUserId();
             var role = await http.RequestServices.GetRequiredService<AppDbContext>().Memberships
                 .Where(m => m.UserId == userId && m.Status == MembershipStatus.Active)
@@ -37,6 +38,8 @@ public static class BranchAccess
                 return Forbidden("no_branch_access");
             if (roles.Length > 0 && !roles.Contains(role.Value))
                 return Forbidden("role_not_allowed");
+
+            current.Role = role;
             return await next(context);
         });
 
