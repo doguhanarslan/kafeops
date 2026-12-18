@@ -1,9 +1,9 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
+using Core.Catalog;
 using Core.Data;
 using Core.Tenancy;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace Api.Tenancy;
 
@@ -45,6 +45,7 @@ public static class TenancyEndpoints
             Role = Role.Owner,
             Status = MembershipStatus.Active,
         });
+        db.Products.AddRange(CatalogTemplate.CreateProducts(branch.Id));
         await db.SaveChangesAsync(ct);
         return Results.Ok(new CreateOrganizationResponse(organization.Id, branch.Id, branch.JoinCode));
     }
@@ -101,7 +102,7 @@ public static class TenancyEndpoints
         {
             await db.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException e) when (e.IsUniqueViolation())
         {
             return AlreadyMember();
         }

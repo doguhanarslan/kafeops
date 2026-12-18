@@ -1,4 +1,5 @@
 using System.Reflection;
+using Core.Catalog;
 using Core.Tenancy;
 using Core.Users;
 using Microsoft.EntityFrameworkCore;
@@ -17,6 +18,8 @@ public class AppDbContext(
     public DbSet<Organization> Organizations => Set<Organization>();
     public DbSet<Branch> Branches => Set<Branch>();
     public DbSet<Membership> Memberships => Set<Membership>();
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<Supplier> Suppliers => Set<Supplier>();
 
     // Read by the query filter on every query, so it must stay a member of the context.
     private Guid? CurrentBranchId => branch.BranchId;

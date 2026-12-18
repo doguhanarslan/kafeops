@@ -1,4 +1,5 @@
 using Api.Auth;
+using Api.Catalog;
 using Api.Tenancy;
 using Core;
 using Core.Data;
@@ -28,5 +29,6 @@ app.MapGet("/health", async (AppDbContext db, CancellationToken ct) =>
 app.MapAuthEndpoints();
 app.MapTenancyEndpoints();
 app.MapStaffEndpoints();
+app.MapCatalogEndpoints();
 
 app.Run();

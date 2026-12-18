@@ -5,7 +5,6 @@ using Core.Data;
 using Core.Users;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace Api.Auth;
 
@@ -45,7 +44,7 @@ public static class AuthEndpoints
         {
             await db.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException e) when (e.IsUniqueViolation())
         {
             return Results.Conflict(new ApiError("email_taken"));
         }
