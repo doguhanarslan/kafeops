@@ -8,6 +8,7 @@ public static class ShortageModule
     public static IServiceCollection AddShortageModule(this IServiceCollection services)
     {
         services.AddSingleton(new ModelAssembly(typeof(ShortageModule).Assembly));
+        services.AddScoped<ShortageService>();
         return services;
     }
 }

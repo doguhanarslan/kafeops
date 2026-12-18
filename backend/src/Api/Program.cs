@@ -1,5 +1,6 @@
 using Api.Auth;
 using Api.Catalog;
+using Api.Shortages;
 using Api.Tenancy;
 using Core;
 using Core.Data;
@@ -30,5 +31,6 @@ app.MapAuthEndpoints();
 app.MapTenancyEndpoints();
 app.MapStaffEndpoints();
 app.MapCatalogEndpoints();
+app.MapShortageEndpoints();
 
 app.Run();
