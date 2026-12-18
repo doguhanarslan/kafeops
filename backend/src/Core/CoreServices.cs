@@ -1,4 +1,5 @@
 using Core.Data;
+using Core.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -12,6 +13,7 @@ public static class CoreServices
         // Migrations live in Api because it is the only project that sees every module's entities.
         services.AddDbContext<AppDbContext>(options =>
             options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsAssembly("Api")));
+        services.AddScoped<BranchContext>();
         return services;
     }
 }

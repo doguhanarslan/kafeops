@@ -1,10 +1,10 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
+using Api.Tenancy;
 using Core.Data;
 using Core.Users;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.JsonWebTokens;
 using Npgsql;
 
 namespace Api.Auth;
@@ -82,7 +82,7 @@ public static class AuthEndpoints
 
     private static async Task<IResult> Me(ClaimsPrincipal principal, AppDbContext db, CancellationToken ct)
     {
-        var userId = Guid.Parse(principal.FindFirstValue(JwtRegisteredClaimNames.Sub)!);
+        var userId = principal.GetUserId();
         var me = await db.Users.Where(u => u.Id == userId)
             .Select(u => new MeResponse(u.Id, u.Email, u.FullName))
             .SingleOrDefaultAsync(ct);
