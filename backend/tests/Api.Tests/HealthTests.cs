@@ -3,8 +3,7 @@ using Microsoft.AspNetCore.Hosting;
 
 namespace Api.Tests;
 
-[Collection("api")]
-public class HealthTests(TestApp app)
+public class HealthTests(TestApp app) : IClassFixture<TestApp>
 {
     [Fact]
     public async Task Returns_ok_when_database_is_reachable()

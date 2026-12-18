@@ -8,8 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Api.Tests;
 
-[Collection("api")]
-public class AuthTests(TestApp app)
+public class AuthTests(TestApp app) : IClassFixture<TestApp>
 {
     private const string Password = "correct-horse";
     private readonly HttpClient _client = app.CreateClient();

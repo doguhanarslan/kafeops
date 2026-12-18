@@ -5,8 +5,7 @@ using Core.Tenancy;
 
 namespace Api.Tests;
 
-[Collection("api")]
-public class StaffTests(TestApp app)
+public class StaffTests(TestApp app) : IClassFixture<TestApp>
 {
     private static async Task<List<StaffMemberResponse>> ListAsync(HttpClient client) =>
         await (await client.GetAsync("/staff")).ReadAsync<List<StaffMemberResponse>>();

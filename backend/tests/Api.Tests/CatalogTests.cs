@@ -7,8 +7,7 @@ using Core.Tenancy;
 
 namespace Api.Tests;
 
-[Collection("api")]
-public class CatalogTests(TestApp app)
+public class CatalogTests(TestApp app) : IClassFixture<TestApp>
 {
     private static async Task<List<ProductResponse>> ProductsAsync(HttpClient client) =>
         await (await client.GetAsync("/products")).ReadAsync<List<ProductResponse>>();

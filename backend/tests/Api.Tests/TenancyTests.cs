@@ -8,8 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Api.Tests;
 
-[Collection("api")]
-public class TenancyTests(TestApp app)
+public class TenancyTests(TestApp app) : IClassFixture<TestApp>
 {
     private static async Task AssertErrorAsync(HttpStatusCode status, string code, HttpResponseMessage response)
     {

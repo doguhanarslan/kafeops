@@ -9,6 +9,9 @@ namespace Api.Tests;
 // Requires the docker compose database. Uses its own database so dev data is never touched.
 public class TestApp : WebApplicationFactory<Program>, IAsyncLifetime
 {
+    // Test classes run in parallel, each with its own app; only one may create and migrate the database.
+    private static readonly SemaphoreSlim MigrationLock = new(1);
+
     protected override void ConfigureWebHost(IWebHostBuilder builder) =>
         builder.UseSetting("ConnectionStrings:Default", ConnectionString(port: 5432));
 
@@ -17,12 +20,17 @@ public class TestApp : WebApplicationFactory<Program>, IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        using var scope = Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+        await MigrationLock.WaitAsync();
+        try
+        {
+            using var scope = Services.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+        }
+        finally
+        {
+            MigrationLock.Release();
+        }
     }
 
     Task IAsyncLifetime.DisposeAsync() => Task.CompletedTask;
 }
-
-[CollectionDefinition("api")]
-public class ApiCollection : ICollectionFixture<TestApp>;
