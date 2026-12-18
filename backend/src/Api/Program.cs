@@ -1,3 +1,4 @@
+using Api.Auth;
 using Core;
 using Core.Data;
 using Modules.Shortage;
@@ -9,12 +10,20 @@ var connectionString = builder.Configuration.GetConnectionString("Default")
 
 builder.Services.AddCore(connectionString);
 builder.Services.AddShortageModule();
+builder.Services.AddAuth(builder.Configuration);
+builder.Services.AddValidation();
 
 var app = builder.Build();
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapGet("/health", async (AppDbContext db, CancellationToken ct) =>
     await db.Database.CanConnectAsync(ct)
         ? Results.Ok(new { status = "ok" })
-        : Results.Json(new { status = "database unavailable" }, statusCode: StatusCodes.Status503ServiceUnavailable));
+        : Results.Json(new { status = "database unavailable" }, statusCode: StatusCodes.Status503ServiceUnavailable))
+    .AllowAnonymous();
+
+app.MapAuthEndpoints();
 
 app.Run();
