@@ -20,6 +20,9 @@ public sealed record ProductResponse(
     public static ProductResponse From(Product p) => new(p.Id, p.Name, p.Category, p.Unit, p.DefaultSupplierId, p.IsActive);
 }
 
+/// <summary>No supplier id clears the supplier of the given products.</summary>
+public sealed record AssignSupplierRequest([Required, MaxLength(1000)] List<Guid> ProductIds, Guid? SupplierId);
+
 public sealed record SupplierRequest(
     [Required, MaxLength(100)] string Name,
     [Required, EnumDataType(typeof(SupplierType))] SupplierType? Type,
@@ -39,6 +42,7 @@ public static class CatalogEndpoints
         var products = app.MapGroup("/products").RequireBranch(Role.Owner, Role.Manager);
         products.MapPost("", CreateProduct);
         products.MapPut("/{id:guid}", UpdateProduct);
+        products.MapPost("/assign-supplier", AssignSupplier);
 
         var suppliers = app.MapGroup("/suppliers").RequireBranch(Role.Owner, Role.Manager);
         suppliers.MapGet("", ListSuppliers);
@@ -75,6 +79,15 @@ public static class CatalogEndpoints
         product.Category = request.Category.Trim();
         product.Unit = request.Unit!.Value;
         return await SaveProduct(product, request, db, ct);
+    }
+
+    private static async Task<IResult> AssignSupplier(AssignSupplierRequest request, AppDbContext db, CancellationToken ct)
+    {
+        if (request.SupplierId is { } supplierId && !await db.Suppliers.AnyAsync(s => s.Id == supplierId, ct))
+            return Results.BadRequest(new ApiError("supplier_not_found"));
+        await db.Products.Where(p => request.ProductIds.Contains(p.Id))
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.DefaultSupplierId, request.SupplierId), ct);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> SaveProduct(Product product, ProductRequest request, AppDbContext db, CancellationToken ct)

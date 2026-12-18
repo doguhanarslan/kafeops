@@ -105,6 +105,28 @@ public class CatalogTests(TestApp app) : IClassFixture<TestApp>
     }
 
     [Fact]
+    public async Task Supplier_can_be_assigned_to_many_products_of_the_own_branch()
+    {
+        var (owner, _) = await app.NewOwnerAsync();
+        var (other, _) = await app.NewOwnerAsync();
+        var supplier = await AddSupplierAsync(owner);
+        var otherSupplier = await AddSupplierAsync(other);
+        var ids = (await ProductsAsync(owner)).Take(3).Select(p => p.Id).ToList();
+        var otherId = (await ProductsAsync(other))[0].Id;
+
+        Assert.Equal(HttpStatusCode.NoContent, await AssignAsync([.. ids, otherId], supplier.Id));
+        Assert.Equal(ids.Order(), (await ProductsAsync(owner)).Where(p => p.DefaultSupplierId == supplier.Id).Select(p => p.Id).Order());
+        Assert.All(await ProductsAsync(other), p => Assert.Null(p.DefaultSupplierId));
+
+        Assert.Equal(HttpStatusCode.BadRequest, await AssignAsync(ids, otherSupplier.Id));
+        Assert.Equal(HttpStatusCode.NoContent, await AssignAsync(ids, null));
+        Assert.All(await ProductsAsync(owner), p => Assert.Null(p.DefaultSupplierId));
+
+        async Task<HttpStatusCode> AssignAsync(List<Guid> productIds, Guid? supplierId) =>
+            (await owner.PostAsJsonAsync("/products/assign-supplier", new AssignSupplierRequest(productIds, supplierId))).StatusCode;
+    }
+
+    [Fact]
     public async Task Supplier_phone_is_optional_but_must_be_valid()
     {
         var (owner, _) = await app.NewOwnerAsync();
