@@ -16,11 +16,20 @@ class ProductsScreen extends ConsumerStatefulWidget {
 }
 
 class _ProductsScreenState extends ConsumerState<ProductsScreen> {
-  var _query = '';
+  final _search = TextEditingController();
+
+  /// Null shows every category.
+  String? _category;
   var _onlyWithoutSupplier = false;
 
   /// Ids picked for assigning a supplier; null when not selecting.
   Set<String>? _selected;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   Future<void> _assignSupplier() async {
     final choice = await pickSupplier(context);
@@ -51,6 +60,10 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
     final selected = _selected;
     final suppliers = {for (final s in ref.watch(suppliersProvider).value ?? <Supplier>[]) s.id: s.name};
 
+    final categories = {for (final p in ref.watch(productsProvider).value ?? <Product>[]) p.category};
+    // The chosen category disappears when its last product is moved.
+    if (!categories.contains(_category)) _category = null;
+
     return PopScope(
       canPop: selected == null,
       onPopInvokedWithResult: (didPop, _) {
@@ -79,8 +92,16 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: TextField(
                 decoration: const InputDecoration(hintText: 'Ürün ara', prefixIcon: Icon(Icons.search)),
-                onChanged: (value) => setState(() => _query = searchKey(value.trim())),
+                controller: _search,
+                // A search covers all categories; one can be picked afterwards to narrow it down.
+                onChanged: (_) => setState(() => _category = null),
               ),
+            ),
+            const SizedBox(height: 4),
+            FilterChips(
+              options: {null: 'Tümü', for (final category in categories) category: category},
+              selected: _category,
+              onSelected: (category) => setState(() => _category = category),
             ),
             Align(
               alignment: Alignment.centerLeft,
@@ -118,10 +139,12 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
   }
 
   Widget _list(List<Product> products, Map<String, String> suppliers) {
+    final query = searchKey(_search.text.trim());
     final byCategory = <String, List<Product>>{};
     for (final product in products) {
       if (_onlyWithoutSupplier && product.supplierId != null) continue;
-      if (!searchKey(product.name).contains(_query)) continue;
+      if (_category != null && product.category != _category) continue;
+      if (!searchKey(product.name).contains(query)) continue;
       (byCategory[product.category] ??= []).add(product);
     }
     // One flat list of headers and products, so only the visible rows are built.

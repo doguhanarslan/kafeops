@@ -17,6 +17,7 @@ String errorText(Object error) => switch (error is ApiException ? error.code : '
   'invalid_phone' => 'Telefon numarası geçersiz. Örnek: 0532 123 45 67',
   'supplier_not_found' => 'Tedarikçi bulunamadı, silinmiş olabilir.',
   'product_not_found' => 'Ürün bulunamadı.',
+  'already_reported' => 'Bu ürün zaten bildirildi.',
   'member_not_found' => 'Kişi bulunamadı.',
   'invalid_input' => 'Bilgileri kontrol edip tekrar dene.',
   _ => 'Bir sorun oluştu. Tekrar dene.',
@@ -121,6 +122,27 @@ class ErrorRetry extends StatelessWidget {
           FilledButton.tonal(onPressed: onRetry, child: const Text('Tekrar dene')),
         ],
       ),
+    ),
+  );
+}
+
+/// One row of filters that scrolls sideways; exactly one is selected.
+class FilterChips<T> extends StatelessWidget {
+  const FilterChips({super.key, required this.options, required this.selected, required this.onSelected});
+  final Map<T, String> options;
+  final T selected;
+  final ValueChanged<T> onSelected;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+    child: Row(
+      spacing: 8,
+      children: [
+        for (final MapEntry(:key, :value) in options.entries)
+          ChoiceChip(label: Text(value), selected: key == selected, onSelected: (_) => onSelected(key)),
+      ],
     ),
   );
 }
