@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:branchops/core/api.dart';
+import 'package:branchops/core/push.dart';
 import 'package:branchops/core/widgets.dart';
 import 'package:branchops/main.dart';
 import 'package:branchops/modules/attendance/attendance.dart';
@@ -41,7 +43,27 @@ Map<String, dynamic> product(String id, String name, String category, [String? s
   'isActive': true,
 };
 
+class FakePush implements PushService {
+  final _ids = StreamController<String>.broadcast();
+  final _messages = StreamController<String>.broadcast();
+  var registrations = 0;
+
+  @override
+  Stream<String> get ids => _ids.stream;
+  @override
+  Stream<String> get messages => _messages.stream;
+  @override
+  Future<void> register() async {
+    registrations++;
+    _ids.add('fid1');
+  }
+
+  void receive(String text) => _messages.add(text);
+}
+
 void main() {
+  PushService? push;
+
   /// Answers "METHOD /path" from [routes]; records every request.
   late List<http.Request> requests;
   late Map<String, http.Response Function(http.Request)> routes;
@@ -56,7 +78,11 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         retry: (_, _) => null,
-        overrides: [tokenStoreProvider.overrideWithValue(store), httpClientProvider.overrideWithValue(client())],
+        overrides: [
+          tokenStoreProvider.overrideWithValue(store),
+          httpClientProvider.overrideWithValue(client()),
+          pushServiceProvider.overrideWithValue(push),
+        ],
         child: const App(),
       ),
     );
@@ -64,6 +90,7 @@ void main() {
   }
 
   setUp(() {
+    push = null;
     requests = [];
     routes = {};
     store = MemoryTokenStore(const Tokens('access', 'refresh'));
@@ -384,6 +411,62 @@ void main() {
     await tester.tap(find.text('Teslim alındı'));
     await tester.pumpAndSettle();
     expect(find.text('Teslim beklenen ürün yok.'), findsOneWidget);
+  });
+
+  group('notifications', () {
+    late FakePush fake;
+    var reports = 0;
+
+    setUp(() {
+      push = fake = FakePush();
+      reports = 0;
+      routes['GET /memberships'] = (_) => json([membership('Manager', 'Active')]);
+      routes['GET /shortages'] = (_) {
+        reports++;
+        return json([]);
+      };
+      routes['POST /devices'] = (_) => http.Response('', 204);
+      routes['POST /devices/unregister'] = (_) => http.Response('', 204);
+    });
+
+    Iterable<http.Request> sent(String path) => requests.where((r) => r.url.path == path);
+
+    testWidgets('register the phone, and unregister it while still logged in', (tester) async {
+      await start(tester);
+      expect(jsonDecode(sent('/devices').single.body), {'fid': 'fid1'});
+
+      await tester.tap(find.byTooltip('Çıkış yap'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Çıkış yap'));
+      await tester.pumpAndSettle();
+
+      expect(jsonDecode(sent('/devices/unregister').single.body), {'fid': 'fid1'});
+      expect(sent('/devices/unregister').single.headers['Authorization'], 'Bearer access');
+      expect(find.text('Giriş yap'), findsOneWidget);
+
+      routes['POST /auth/login'] = (_) => json({'accessToken': 'a2', 'refreshToken': 'r2'});
+      await tester.enterText(find.byType(TextField).at(0), 'a@example.com');
+      await tester.enterText(find.byType(TextField).at(1), 'deneme123');
+      await tester.tap(find.text('Giriş yap'));
+      await tester.pumpAndSettle();
+      expect(sent('/devices').last.headers['Authorization'], 'Bearer a2');
+      expect(sent('/devices'), hasLength(2));
+    });
+
+    testWidgets('are shown while the app is open and reload the reports', (tester) async {
+      await start(tester);
+      final before = reports;
+      fake.receive('Bitti: Süt');
+      await tester.pumpAndSettle();
+      expect(find.text('Bitti: Süt'), findsOneWidget);
+      expect(reports, before + 1);
+    });
+
+    testWidgets('do not block the app when the server refuses the phone', (tester) async {
+      routes['POST /devices'] = (_) => json({'code': 'server_error'}, 500);
+      await start(tester);
+      expect(find.text('Onay bekleyenler'), findsOneWidget);
+    });
   });
 
   group('reporting a shortage', () {

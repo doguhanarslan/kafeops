@@ -69,7 +69,7 @@ Flow: Staff reports → Manager approves → added to order list → ordered →
 - Duplicate guard: if an open report exists for the product, show "zaten bildirildi (who, when)" instead of creating a new one.
   - Exception: reporting `Out` on an open `Low` report upgrades that report to `Out` and sends the push.
 - Push: `Out` reports → managers immediately. Approve/reject → reporter.
-- Order list: approved items grouped by supplier. "WhatsApp'ta paylaş" builds a ready text message per supplier. HQ supplier: "Kopyala" for pasting into HQ portal.
+- Order list: approved items grouped by supplier. "Kopyala" copies a ready text per supplier. (No WhatsApp button: decided against, 2026-12.)
 - Received: manager marks, report closes.
 - Owner view: open reports, history, monthly summary (most frequent shortages, avg hours to close).
 
@@ -103,7 +103,7 @@ Setup (catalog, suppliers, join codes) is done inside the Flutter app. No web pa
 6. Shortage: report, duplicate guard, approve/reject, order list by supplier, mark ordered/received.
 7. FCM push for Out reports and approval results.
 8. Flutter: app shell, auth screens, pending screen, branch setup, catalog screens.
-9. Flutter: staff 10-second report screen, manager approval + order list + WhatsApp share, owner summary.
+9. Flutter: staff 10-second report screen, manager approval + order list, owner summary.
 10. Deploy to a test server; install on pilot devices.
 
 ## TBD (ask before deciding)

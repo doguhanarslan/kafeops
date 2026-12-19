@@ -1,16 +1,28 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/auth/auth_screens.dart';
 import 'core/auth/onboarding_screens.dart';
 import 'core/config.dart';
+import 'core/push.dart';
 import 'core/session.dart';
 import 'core/theme.dart';
 import 'core/widgets.dart';
 import 'home_screen.dart';
+import 'modules/shortage/shortage.dart';
 
-// Automatic retries are off: errors are shown with a retry button instead.
-void main() => runApp(ProviderScope(retry: (_, _) => null, child: const App()));
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
+  runApp(
+    ProviderScope(
+      retry: (_, _) => null, // Errors are shown with a retry button instead.
+      overrides: [pushServiceProvider.overrideWithValue(FirebasePushService())],
+      child: const App(),
+    ),
+  );
+}
 
 class App extends StatelessWidget {
   const App({super.key});
@@ -38,6 +50,13 @@ class Root extends ConsumerWidget {
     ref.listen(sessionProvider, (previous, next) {
       if (next.hasValue && _stage(previous?.value) != _stage(next.value)) {
         Navigator.of(context).popUntil((route) => route.isFirst);
+      }
+    });
+
+    ref.listen(pushMessagesProvider, (_, message) {
+      if (message.value case final text?) {
+        showMessage(context, text);
+        ref.invalidate(openReportsProvider);
       }
     });
 

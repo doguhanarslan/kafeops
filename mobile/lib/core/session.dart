@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'api.dart';
 import 'models.dart';
+import 'push.dart';
 
 /// Who is logged in and where they work. Null while logged out.
 class Session {
@@ -20,7 +23,9 @@ class SessionNotifier extends AsyncNotifier<Session?> {
   @override
   Future<Session?> build() async {
     _api.onSessionLost = ref.invalidateSelf;
-    return await _api.restore() ? _load() : null;
+    if (await _api.restore()) return _load();
+    ref.read(pushRegistrationProvider).forget();
+    return null;
   }
 
   Future<void> logIn(String email, String password) =>
@@ -30,6 +35,7 @@ class SessionNotifier extends AsyncNotifier<Session?> {
       _authenticate('/auth/register', {'fullName': fullName, 'email': email, 'password': password});
 
   Future<void> logOut() async {
+    await ref.read(pushRegistrationProvider).stop();
     await _api.logOut();
     _api.branchId = null;
     state = const AsyncData(null);
@@ -56,6 +62,7 @@ class SessionNotifier extends AsyncNotifier<Session?> {
   Future<Session> _load() async {
     final session = Session(parseList(await _api.get('/memberships'), Membership.fromJson));
     _api.branchId = session.active?.branchId;
+    unawaited(ref.read(pushRegistrationProvider).start());
     return session;
   }
 }

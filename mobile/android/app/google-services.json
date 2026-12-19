@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "955917348867",
+    "project_id": "kafeops-436b2",
+    "storage_bucket": "kafeops-436b2.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:955917348867:android:757ab105f135cef51d5e36",
+        "android_client_info": {
+          "package_name": "com.kaanavdan.branchops"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBmLuV6QIILEiIlgDcCTxrq4nm1MUArBYQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
