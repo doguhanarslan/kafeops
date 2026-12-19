@@ -42,11 +42,14 @@ public static class ShortageEndpoints
 {
     private const int HistoryPageSize = 50;
     private const int TopProductCount = 10;
+    private const int FrequentProductCount = 12;
+    private const int FrequentDays = 90;
     private static readonly TimeZoneInfo LocalTime = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
 
     public static void MapShortageEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapGet("/shortages", ListOpen).RequireBranch();
+        app.MapGet("/shortages/frequent", Frequent).RequireBranch();
         app.MapPost("/shortages", Report).RequireBranch(Role.Staff, Role.Manager);
 
         var read = app.MapGroup("/shortages").RequireBranch(Role.Manager, Role.Owner);
@@ -81,6 +84,18 @@ public static class ShortageEndpoints
     private static async Task<IResult> ListOpen(AppDbContext db, CancellationToken ct) =>
         Results.Ok(await Project(db, db.Set<ShortageReport>().Where(r => r.ClosedAt == null).OrderByDescending(r => r.ReportedAt))
             .ToListAsync(ct));
+
+    /// <summary>Ids of the most reported products lately, most frequent first: the shortcuts on the report screen.</summary>
+    private static async Task<IResult> Frequent(AppDbContext db, CancellationToken ct)
+    {
+        var since = DateTime.UtcNow.AddDays(-FrequentDays);
+        return Results.Ok(await db.Set<ShortageReport>()
+            .Where(r => r.ReportedAt >= since && r.Status != ShortageStatus.Rejected)
+            .GroupBy(r => r.ProductId)
+            .OrderByDescending(g => g.Count()).ThenBy(g => g.Key)
+            .Select(g => g.Key)
+            .Take(FrequentProductCount).ToListAsync(ct));
+    }
 
     /// <summary>Closed reports, newest first. For the next page pass the last ClosedAt as "before".</summary>
     private static async Task<IResult> History(DateTimeOffset? before, AppDbContext db, CancellationToken ct)

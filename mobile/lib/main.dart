@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'core/auth/auth_screens.dart';
 import 'core/auth/onboarding_screens.dart';
 import 'core/config.dart';
-import 'core/home_screen.dart';
 import 'core/session.dart';
 import 'core/widgets.dart';
+import 'home_screen.dart';
 
 // Automatic retries are off: errors are shown with a retry button instead.
 void main() => runApp(ProviderScope(retry: (_, _) => null, child: const App()));

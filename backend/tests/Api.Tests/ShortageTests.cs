@@ -200,6 +200,23 @@ public class ShortageTests(TestApp app) : IClassFixture<TestApp>
     }
 
     [Fact]
+    public async Task Frequent_products_are_ordered_by_report_count_without_rejected_ones()
+    {
+        var team = await app.NewTeamAsync();
+        var other = team.Products.First(p => p.Id != team.Milk && p.Id != team.Cups).Id;
+        await ReportAsync(team.Staff, team.Cups);
+        var milk = await ReportAsync(team.Manager, team.Milk);
+        await OrderAsync(team.Manager, milk.Id);
+        await ActAsync(team.Manager, milk.Id, "receive");
+        await ReportAsync(team.Staff, team.Milk);
+        await ActAsync(team.Manager, (await ReportAsync(team.Staff, other)).Id, "reject");
+
+        var frequent = await (await team.Staff.GetAsync("/shortages/frequent")).ReadAsync<List<Guid>>();
+
+        Assert.Equal([team.Milk, team.Cups], frequent);
+    }
+
+    [Fact]
     public async Task Invalid_products_and_quantities_are_rejected()
     {
         var team = await app.NewTeamAsync();

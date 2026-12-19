@@ -1,0 +1,87 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart' show DateUtils;
+
+import '../../core/api.dart';
+import '../../core/catalog/catalog.dart';
+import '../../core/models.dart';
+
+enum ShortageLevel {
+  low('Low', 'Azaldı'),
+  out('Out', 'Bitti');
+
+  const ShortageLevel(this.api, this.label);
+  final String api;
+  final String label;
+
+  static ShortageLevel parse(String value) => values.firstWhere((l) => l.api == value);
+}
+
+enum ShortageStatus {
+  reported('Reported', 'Onay bekliyor'),
+  approved('Approved', 'Onaylandı'),
+  ordered('Ordered', 'Sipariş edildi'),
+  received('Received', 'Teslim alındı'),
+  rejected('Rejected', 'Reddedildi');
+
+  const ShortageStatus(this.api, this.label);
+  final String api;
+  final String label;
+
+  static ShortageStatus parse(String value) => values.firstWhere((s) => s.api == value);
+}
+
+class ShortageReport {
+  ShortageReport.fromJson(Map<String, dynamic> json)
+    : productId = json['productId'] as String,
+      productName = json['productName'] as String,
+      level = ShortageLevel.parse(json['level'] as String),
+      status = ShortageStatus.parse(json['status'] as String),
+      reportedBy = json['reportedBy'] as String,
+      reportedAt = DateTime.parse(json['reportedAt'] as String).toLocal();
+
+  final String productId;
+  final String productName;
+  final ShortageLevel level;
+  final ShortageStatus status;
+  final String reportedBy;
+  final DateTime reportedAt;
+
+  /// For example "Ali Barista, bugün 14:05".
+  String get whoAndWhen {
+    String two(int n) => n.toString().padLeft(2, '0');
+    final now = DateTime.now();
+    final isToday = DateUtils.isSameDay(now, reportedAt);
+    final day = isToday ? 'bugün' : '${two(reportedAt.day)}.${two(reportedAt.month)}';
+    return '$reportedBy, $day ${two(reportedAt.hour)}:${two(reportedAt.minute)}';
+  }
+}
+
+/// What the report screen shows.
+typedef ReportBoard = ({
+  List<Product> products,
+
+  /// Most reported first.
+  List<Product> frequent,
+
+  /// Open reports by product id; the server allows one per product.
+  Map<String, ShortageReport> open,
+});
+
+final reportBoardProvider = FutureProvider.autoDispose<ReportBoard>((ref) async {
+  final api = ref.watch(apiProvider);
+  // Not a record's .wait, which would hide the ApiException inside another error.
+  final [all, reports, frequentIds] = await Future.wait<dynamic>([
+    ref.watch(productsProvider.future),
+    api.get('/shortages'),
+    api.get('/shortages/frequent'),
+  ]);
+  final products = {
+    for (final product in all as List<Product>)
+      if (product.isActive) product.id: product,
+  };
+  return (
+    products: products.values.toList(),
+    frequent: [for (final id in frequentIds as List) ?products[id]],
+    open: {for (final report in parseList(reports, ShortageReport.fromJson)) report.productId: report},
+  );
+});

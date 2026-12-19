@@ -197,6 +197,140 @@ void main() {
     expect(find.text('L · Tedarikçi yok'), findsOneWidget);
   });
 
+  testWidgets('products are filtered by category, and a search covers all of them', (tester) async {
+    routes['GET /memberships'] = (_) => json([membership('Manager', 'Active')]);
+    routes['GET /suppliers'] = (_) => json([]);
+    routes['GET /products'] = (_) => json([product('p1', 'Süt', 'İçecek'), product('p2', 'Peçete', 'Sarf')]);
+    await start(tester);
+    await tester.tap(find.text('Ürünler'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Sarf'));
+    await tester.pumpAndSettle();
+    expect(find.text('Peçete'), findsOneWidget);
+    expect(find.text('Süt'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'sut');
+    await tester.pumpAndSettle();
+    expect(find.text('Süt'), findsOneWidget);
+  });
+
+  group('reporting a shortage', () {
+    late List<Map<String, dynamic>> open;
+
+    Map<String, dynamic> report(String level, [String status = 'Reported']) => {
+      'productId': 'p1',
+      'productName': 'Süt',
+      'level': level,
+      'status': status,
+      'reportedBy': 'Ali Barista',
+      'reportedAt': '2026-01-05T09:30:00Z',
+    };
+
+    setUp(() {
+      open = [];
+      routes['GET /memberships'] = (_) => json([membership('Staff', 'Active')]);
+      routes['GET /products'] = (_) => json([
+        product('p1', 'Süt', 'İçecek'),
+        product('p2', 'Peçete', 'Sarf'),
+        {...product('p3', 'Eski ürün', 'Sarf'), 'isActive': false},
+        for (var i = 0; i < 5; i++) product('f$i', 'Şurup $i', 'Şurup'),
+      ]);
+      routes['GET /shortages'] = (_) => json(open);
+      routes['GET /shortages/frequent'] = (_) => json(['p1', 'p3', for (var i = 0; i < 5; i++) 'f$i']);
+    });
+
+    testWidgets('takes a tap on a frequent product and one on the level', (tester) async {
+      routes['POST /shortages'] = (_) {
+        open = [report('Out')];
+        return json(open.single);
+      };
+      await start(tester);
+      expect(find.text('Peçete'), findsNothing); // Not a frequent one.
+      expect(find.text('Eski ürün'), findsNothing);
+
+      await tester.tap(find.text('Süt'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bitti'));
+      await tester.pumpAndSettle();
+
+      final body = requests.singleWhere((r) => r.method == 'POST').body;
+      expect(jsonDecode(body), {'productId': 'p1', 'level': 'Out', 'quantity': 1.0, 'note': ''});
+      expect(find.text('Süt: Bitti. Müdür onayı bekleniyor.'), findsOneWidget);
+      expect(find.text('Bitti · Onay bekliyor'), findsOneWidget);
+    });
+
+    testWidgets('starts with all products while few have been reported', (tester) async {
+      routes['GET /shortages/frequent'] = (_) => json(['p1']);
+      await start(tester);
+      expect(find.text('Peçete'), findsOneWidget);
+    });
+
+    testWidgets('does not reopen the keyboard after a search', (tester) async {
+      routes['POST /shortages'] = (_) => json(report('Low'));
+      await start(tester);
+      await tester.enterText(find.byType(TextField), 'sut');
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.isVisible, isTrue);
+
+      await tester.tap(find.text('Süt'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Azaldı'));
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.isVisible, isFalse);
+    });
+
+    testWidgets('only offers to raise an open low report', (tester) async {
+      open = [report('Low')];
+      await start(tester);
+
+      await tester.tap(find.text('Süt'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Zaten bildirildi: Ali Barista'), findsOneWidget);
+      expect(find.text('Tamamen bitti'), findsOneWidget);
+      expect(find.text('Azaldı'), findsNothing);
+    });
+
+    testWidgets('tells who was faster', (tester) async {
+      routes['POST /shortages'] = (_) => json({'code': 'already_reported', 'report': report('Out')}, 409);
+      await start(tester);
+
+      await tester.tap(find.text('Süt'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Azaldı'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Zaten bildirildi: Ali Barista'), findsOneWidget);
+    });
+
+    testWidgets('can be retried when the products did not load', (tester) async {
+      final load = routes['GET /shortages']!;
+      routes['GET /shortages'] = (_) => throw http.ClientException('offline');
+      await start(tester);
+      expect(find.textContaining('Sunucuya ulaşılamadı'), findsOneWidget);
+
+      routes['GET /shortages'] = load;
+      await tester.tap(find.text('Tekrar dene'));
+      await tester.pumpAndSettle();
+      expect(find.text('Süt'), findsOneWidget);
+    });
+
+    testWidgets('keeps the sheet open when sending fails', (tester) async {
+      routes['POST /shortages'] = (_) => throw http.ClientException('offline');
+      await start(tester);
+
+      await tester.tap(find.text('Süt'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Artır'));
+      await tester.tap(find.text('Azaldı'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Sunucuya ulaşılamadı'), findsOneWidget);
+      expect(find.widgetWithText(TextField, '2'), findsOneWidget);
+    });
+  });
+
   testWidgets('start-up without a connection can be retried', (tester) async {
     routes['GET /memberships'] = (_) => throw http.ClientException('offline');
     await start(tester);
