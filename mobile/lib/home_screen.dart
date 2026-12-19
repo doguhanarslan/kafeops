@@ -20,10 +20,10 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final role = membership.role;
-    if (role == Role.staff) return ReportScreen(title: membership.branchName, actions: const [LogOutButton()]);
+    if (role == Role.staff) return ReportScreen(title: _BranchTitle(membership), actions: const [LogOutButton()]);
 
     return Scaffold(
-      appBar: AppBar(title: Text(membership.branchName), actions: const [LogOutButton()]),
+      appBar: AppBar(title: _BranchTitle(membership), actions: const [LogOutButton()]),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
@@ -88,6 +88,30 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
+/// The café's name with the branch in small letters next to it, or below it when both do not fit on one line.
+class _BranchTitle extends StatelessWidget {
+  const _BranchTitle(this.membership);
+  final Membership membership;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Text.rich(
+      TextSpan(
+        text: membership.organizationName,
+        children: [
+          TextSpan(
+            text: '  ${membership.branchName}',
+            style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+        ],
+      ),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+    );
+  }
+}
+
 void _open(BuildContext context, Widget screen) =>
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => screen));
 
@@ -107,7 +131,7 @@ class _ReportCard extends StatelessWidget {
         title: const Text('Eksik ürün bildir', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
         subtitle: const Text('Azalan veya biten ürünü seç'),
         trailing: const Icon(Icons.chevron_right),
-        onTap: () => _open(context, const ReportScreen(title: 'Eksik ürün bildir')),
+        onTap: () => _open(context, const ReportScreen(title: Text('Eksik ürün bildir'))),
       ),
     );
   }

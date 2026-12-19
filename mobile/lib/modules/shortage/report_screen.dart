@@ -11,7 +11,7 @@ import 'shortage.dart';
 /// Made to report a shortage within seconds: tap a product, then tap how bad it is.
 class ReportScreen extends ConsumerStatefulWidget {
   const ReportScreen({super.key, required this.title, this.actions});
-  final String title;
+  final Widget title;
   final List<Widget>? actions;
 
   @override
@@ -59,7 +59,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.title), actions: widget.actions),
+    appBar: AppBar(title: widget.title, actions: widget.actions),
     body: AsyncList(value: ref.watch(reportBoardProvider), onRefresh: _refresh, builder: _board),
   );
 

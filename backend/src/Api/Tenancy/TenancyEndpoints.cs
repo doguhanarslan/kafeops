@@ -15,7 +15,8 @@ public sealed record CreateOrganizationResponse(Guid OrganizationId, Guid Branch
 
 public sealed record JoinRequest([Required, MaxLength(20)] string JoinCode, [Required] Role? Role);
 
-public sealed record MembershipResponse(Guid BranchId, string BranchName, Role Role, MembershipStatus Status);
+public sealed record MembershipResponse(
+    Guid BranchId, string OrganizationName, string BranchName, Role Role, MembershipStatus Status);
 
 public sealed record JoinCodeResponse(string JoinCode);
 
@@ -58,8 +59,9 @@ public static class TenancyEndpoints
         var memberships = await db.Memberships.IgnoreQueryFilters()
             .Where(m => m.UserId == userId && (m.Status == MembershipStatus.Active || m.Status == MembershipStatus.Pending))
             .Join(db.Branches, m => m.BranchId, b => b.Id, (m, b) => new { m, b })
+            .Join(db.Organizations, x => x.b.OrganizationId, o => o.Id, (x, o) => new { x.m, x.b, o })
             .OrderBy(x => x.b.Name)
-            .Select(x => new MembershipResponse(x.b.Id, x.b.Name, x.m.Role, x.m.Status))
+            .Select(x => new MembershipResponse(x.b.Id, x.o.Name, x.b.Name, x.m.Role, x.m.Status))
             .ToListAsync(ct);
         return Results.Ok(memberships);
     }
@@ -106,7 +108,10 @@ public static class TenancyEndpoints
         {
             return AlreadyMember();
         }
-        return Results.Ok(new MembershipResponse(branch.Id, branch.Name, request.Role.Value, MembershipStatus.Pending));
+        var organizationName = await db.Organizations
+            .Where(o => o.Id == branch.OrganizationId).Select(o => o.Name).SingleAsync(ct);
+        return Results.Ok(new MembershipResponse(
+            branch.Id, organizationName, branch.Name, request.Role.Value, MembershipStatus.Pending));
     }
 
     private static async Task<IResult> GetJoinCode(AppDbContext db, BranchContext current, CancellationToken ct) =>

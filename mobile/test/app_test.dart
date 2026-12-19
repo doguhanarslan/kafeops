@@ -29,6 +29,7 @@ http.Response json(Object? body, [int status = 200]) =>
 
 Map<String, dynamic> membership(String role, String status) => {
   'branchId': 'b1',
+  'organizationName': 'Deneme Kafe',
   'branchName': 'Antares',
   'role': role,
   'status': status,
@@ -118,7 +119,7 @@ void main() {
     accept = true;
     await tester.tap(find.text('Giriş yap'));
     await tester.pumpAndSettle();
-    expect(find.text('Antares'), findsOneWidget);
+    expect(find.text('Deneme Kafe  Antares', findRichText: true), findsOneWidget);
     expect(find.text('Tedarikçiler'), findsOneWidget);
     expect(store.tokens?.refresh, 'r');
   });
@@ -136,7 +137,7 @@ void main() {
     status = 'Active';
     await tester.tap(find.text('Durumu kontrol et'));
     await tester.pumpAndSettle();
-    expect(find.text('Antares'), findsOneWidget);
+    expect(find.text('Deneme Kafe  Antares', findRichText: true), findsOneWidget);
     expect(find.text('Ürünler'), findsNothing); // Staff do not manage the catalog.
   });
 
@@ -335,6 +336,16 @@ void main() {
     await tester.tap(find.text('${today.day}'));
     await tester.pumpAndSettle();
     expect(find.text('1 kişi çalıştı'), findsOneWidget); // Back to the day view.
+  });
+
+  testWidgets('screens end above the system navigation bar', (tester) async {
+    tester.view.padding = FakeViewPadding(bottom: 48 * tester.view.devicePixelRatio);
+    tester.view.viewPadding = tester.view.padding;
+    addTearDown(tester.view.reset);
+    routes['GET /memberships'] = (_) => json([membership('Owner', 'Active')]);
+    await start(tester);
+    expect(find.text('Deneme Kafe  Antares', findRichText: true), findsOneWidget);
+    expect(tester.getBottomLeft(find.byType(Scaffold)).dy, 600 - 48);
   });
 
   testWidgets('weeks and months are whole calendar periods', (tester) async {
@@ -695,7 +706,7 @@ void main() {
     routes['GET /memberships'] = (_) => json([membership('Owner', 'Active')]);
     await tester.tap(find.text('Tekrar dene'));
     await tester.pumpAndSettle();
-    expect(find.text('Antares'), findsOneWidget);
+    expect(find.text('Deneme Kafe  Antares', findRichText: true), findsOneWidget);
   });
 
   group('expired access token', () {

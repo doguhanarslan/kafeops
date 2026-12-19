@@ -48,11 +48,13 @@ enum SupplierType {
 class Membership {
   Membership.fromJson(Map<String, dynamic> json)
     : branchId = json['branchId'] as String,
+      organizationName = json['organizationName'] as String,
       branchName = json['branchName'] as String,
       role = Role.parse(json['role'] as String),
       isActive = json['status'] == 'Active';
 
   final String branchId;
+  final String organizationName;
   final String branchName;
   final Role role;
 

@@ -24,7 +24,7 @@ public class TenancyTests(TestApp app) : IClassFixture<TestApp>
         var memberships = await (await owner.GetAsync("/memberships")).ReadAsync<List<MembershipResponse>>();
         var code = await (await owner.GetAsync("/branch/join-code")).ReadAsync<JoinCodeResponse>();
 
-        Assert.Equal(new MembershipResponse(branch.BranchId, "Branch", Role.Owner, MembershipStatus.Active), Assert.Single(memberships));
+        Assert.Equal(new MembershipResponse(branch.BranchId, "Org", "Branch", Role.Owner, MembershipStatus.Active), Assert.Single(memberships));
         Assert.Equal(branch.JoinCode, code.JoinCode);
     }
 
