@@ -18,7 +18,7 @@ public static class CatalogTemplate
         ]),
         ("Şurup & Aromalar", Unit.Piece,
         [
-            "Burberry Şurup", "Strawberry Şurup", "Mango Şurup", "Dragon Şurup", "Green Apple Şurup", "Banana Şurup",
+            "Blueberry Şurup", "Strawberry Şurup", "Mango Şurup", "Dragon Şurup", "Green Apple Şurup", "Banana Şurup",
             "Orange Mango Şurup", "Nane Şurup", "Şeftali Şurup", "Blue Hawaii Şurup", "Raspberry Şurup",
             "Cool Lime Şurup", "Nar Şurup", "Biscoff Şurup", "İtalyan Karamel Şurup", "Vanilya Şurup",
             "Caramel Şurup", "Coconut Şurup", "Maple Şurup", "Hazelnut Şurup",
