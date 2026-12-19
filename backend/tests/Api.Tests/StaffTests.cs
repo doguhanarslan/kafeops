@@ -62,6 +62,24 @@ public class StaffTests(TestApp app) : IClassFixture<TestApp>
     }
 
     [Fact]
+    public async Task Employment_type_is_set_by_the_role_above()
+    {
+        var team = await app.NewTeamAsync();
+        var members = await ListAsync(team.Manager);
+        var staffId = members.Single(m => m.Role == Role.Staff).MembershipId;
+        Assert.All(members, m => Assert.Equal(EmploymentType.FullTime, m.EmploymentType));
+
+        Assert.Equal(HttpStatusCode.NoContent, await SetAsync(team.Manager));
+        Assert.Equal(HttpStatusCode.Forbidden, await SetAsync(team.Owner));
+        Assert.Equal(HttpStatusCode.Forbidden, await SetAsync(team.Staff));
+
+        Assert.Equal(EmploymentType.PartTime, (await ListAsync(team.Owner)).Single(m => m.MembershipId == staffId).EmploymentType);
+
+        async Task<HttpStatusCode> SetAsync(HttpClient client) =>
+            (await client.PutAsJsonAsync($"/staff/{staffId}/employment-type", new EmploymentTypeRequest(EmploymentType.PartTime))).StatusCode;
+    }
+
+    [Fact]
     public async Task Rejected_user_can_ask_again_and_needs_approval_again()
     {
         var (_, manager, branch) = await NewBranchWithManagerAsync();

@@ -27,10 +27,12 @@ Solo developer (Kaan). Goal: working product used daily in a pilot branch (Coffe
   src/Api              # endpoints, DI, auth setup
   src/Core             # tenancy, users, roles, catalog, suppliers, notifications
   src/Modules/Shortage # module 1
+  src/Modules/Attendance # who worked on a day
   tests/
 /mobile
   lib/core             # auth, api client, tenant context, shared widgets
   lib/modules/shortage
+  lib/modules/attendance
 ```
 Each module: own folder, own EF configuration, registers itself via `AddXModule()`. Modules depend on Core, never on each other.
 
@@ -75,6 +77,12 @@ UX target: staff report in ≤10 seconds. Home screen = big tiles of most-report
 
 ### Out of scope (module 1)
 Stock quantities, auto order suggestions, prices/costs, supplier or HQ integrations, multi-branch dashboard UI (data model supports it), offline mode.
+
+## Module: Attendance (Çalışan listesi)
+Simple record of who worked on a day. Not a schedule, no hours, not a basis for pay.
+- Manager marks people for today or a past day; future days are refused. Owner reads.
+- Members are tagged FullTime or PartTime (on Membership), set by whoever approves that role.
+- People who left stay visible on the days they worked.
 
 ## Roadmap
 1. Core + Shortage  ← current

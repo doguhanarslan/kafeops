@@ -1,3 +1,4 @@
+using Api.Attendance;
 using Api.Auth;
 using Api.Catalog;
 using Api.Notifications;
@@ -5,6 +6,7 @@ using Api.Shortages;
 using Api.Tenancy;
 using Core;
 using Core.Data;
+using Modules.Attendance;
 using Modules.Shortage;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -14,6 +16,7 @@ var connectionString = builder.Configuration.GetConnectionString("Default")
 
 builder.Services.AddCore(connectionString);
 builder.Services.AddShortageModule();
+builder.Services.AddAttendanceModule();
 builder.Services.AddAuth(builder.Configuration);
 builder.Services.AddPush(builder.Configuration);
 builder.Services.AddValidation();
@@ -35,5 +38,6 @@ app.MapStaffEndpoints();
 app.MapDeviceEndpoints();
 app.MapCatalogEndpoints();
 app.MapShortageEndpoints();
+app.MapAttendanceEndpoints();
 
 app.Run();

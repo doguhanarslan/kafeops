@@ -4,6 +4,9 @@
     <Project Path="src/Core/Core.csproj" />
   </Folder>
   <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Attendance/">
+    <Project Path="src/Modules/Attendance/Modules.Attendance.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Shortage/">
     <Project Path="src/Modules/Shortage/Modules.Shortage.csproj" />
   </Folder>
