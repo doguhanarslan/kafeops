@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/catalog/catalog.dart';
+import '../../core/catalog/category_style.dart';
 import '../../core/models.dart';
 import '../../core/widgets.dart';
 import 'report_sheet.dart';
@@ -85,19 +86,25 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
             onChanged: (value) => setState(() => _filter = value.trim().isEmpty ? null : _all),
           ),
         ),
-        FilterChips(options: options, selected: filter, onSelected: (value) => setState(() => _filter = value)),
+        FilterChips(
+          options: options,
+          selected: filter,
+          iconOf: (value) => switch (value) {
+            _frequent => Icons.star,
+            _all => Icons.apps,
+            _ => categoryStyle(value).icon,
+          },
+          onSelected: (value) => setState(() => _filter = value),
+        ),
         Expanded(
           child: products.isEmpty
-              ? ListView(
-                  padding: const EdgeInsets.all(32),
-                  children: const [Text('Ürün bulunamadı.', textAlign: TextAlign.center)],
-                )
+              ? const EmptyList(icon: Icons.search_off, text: 'Ürün bulunamadı.')
               : GridView.builder(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                   physics: const AlwaysScrollableScrollPhysics(),
                   gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: 240,
-                    mainAxisExtent: MediaQuery.textScalerOf(context).scale(92),
+                    mainAxisExtent: 40 + MediaQuery.textScalerOf(context).scale(48),
                     mainAxisSpacing: 12,
                     crossAxisSpacing: 12,
                   ),
@@ -123,37 +130,44 @@ class _Tile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final (background, foreground) = switch (open?.level) {
-      null => (colors.surfaceContainerHigh, colors.onSurface),
-      ShortageLevel.low => (colors.tertiaryContainer, colors.onTertiaryContainer),
-      ShortageLevel.out => (colors.errorContainer, colors.onErrorContainer),
-    };
+    final level = open?.level;
     return Card(
-      margin: EdgeInsets.zero,
-      color: background,
-      elevation: 0,
-      clipBehavior: Clip.antiAlias,
+      color: level?.background,
       child: InkWell(
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                product.name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleMedium?.copyWith(color: foreground),
+              Expanded(
+                child: Row(
+                  spacing: 10,
+                  children: [
+                    level == null
+                        ? CategoryIcon(product.category)
+                        : IconCircle(icon: level.icon, color: level.foreground),
+                    Expanded(
+                      child: Text(
+                        product.name,
+                        maxLines: open == null ? 3 : 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontSize: 15,
+                          height: 1.25,
+                          color: level?.foreground,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
               if (open case final open?)
                 Text(
                   '${open.level.label} · ${open.status.label}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(color: foreground),
+                  style: theme.textTheme.bodySmall?.copyWith(color: level?.foreground),
                 ),
             ],
           ),

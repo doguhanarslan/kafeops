@@ -5,6 +5,7 @@ import 'core/auth/auth_screens.dart';
 import 'core/auth/onboarding_screens.dart';
 import 'core/config.dart';
 import 'core/session.dart';
+import 'core/theme.dart';
 import 'core/widgets.dart';
 import 'home_screen.dart';
 
@@ -16,18 +17,12 @@ class App extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const buttonSize = Size.fromHeight(52);
     return MaterialApp(
       title: appName,
       locale: const Locale('tr'),
       supportedLocales: const [Locale('tr')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0F6B5C)),
-        inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
-        filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(minimumSize: const Size(64, 48))),
-        outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(minimumSize: buttonSize)),
-      ),
+      theme: buildTheme(),
       home: const Root(),
     );
   }

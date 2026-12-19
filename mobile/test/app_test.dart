@@ -215,6 +215,50 @@ void main() {
     expect(find.text('Süt'), findsOneWidget);
   });
 
+  testWidgets('manager marks who worked, and each day is separate', (tester) async {
+    final worked = <String>{};
+    String day(DateTime d) => d.toIso8601String().substring(0, 10);
+    final days = [day(DateTime.now()), day(DateUtils.addDaysToDate(DateTime.now(), -1))];
+    routes['GET /memberships'] = (_) => json([membership('Manager', 'Active')]);
+    for (final date in days) {
+      routes['GET /attendance/$date'] = (_) => json([
+        {
+          'membershipId': 'm1',
+          'fullName': 'Ali Barista',
+          'role': 'Staff',
+          'employmentType': 'PartTime',
+          'worked': worked.contains(date),
+        },
+      ]);
+      routes['PUT /attendance/$date/m1'] = (_) {
+        worked.add(date);
+        return http.Response('', 204);
+      };
+      routes['DELETE /attendance/$date/m1'] = (_) {
+        worked.remove(date);
+        return http.Response('', 204);
+      };
+    }
+    await start(tester);
+    await tester.tap(find.text('Kim çalıştı?'));
+    await tester.pumpAndSettle();
+    expect(find.text('Personel · Part-time'), findsOneWidget);
+
+    await tester.tap(find.text('Ali Barista'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 kişi çalıştı'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Önceki gün'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 kişi çalıştı'), findsNothing);
+
+    await tester.tap(find.byTooltip('Sonraki gün'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ali Barista'));
+    await tester.pumpAndSettle();
+    expect(worked, isEmpty);
+  });
+
   group('reporting a shortage', () {
     late List<Map<String, dynamic>> open;
 

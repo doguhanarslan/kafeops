@@ -5,6 +5,7 @@ import '../api.dart';
 import '../models.dart';
 import '../widgets.dart';
 import 'catalog.dart';
+import 'category_style.dart';
 import 'product_form_screen.dart';
 import 'supplier_picker.dart';
 
@@ -101,6 +102,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
             FilterChips(
               options: {null: 'Tümü', for (final category in categories) category: category},
               selected: _category,
+              iconOf: (category) => category == null ? Icons.apps : categoryStyle(category).icon,
               onSelected: (category) => setState(() => _category = category),
             ),
             Align(
@@ -152,14 +154,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
       for (final entry in byCategory.entries) ...[entry, ...entry.value],
     ];
     if (rows.isEmpty) {
-      return ListView(
-        children: const [
-          Padding(
-            padding: EdgeInsets.all(32),
-            child: Text('Ürün bulunamadı.', textAlign: TextAlign.center),
-          ),
-        ],
-      );
+      return const EmptyList(icon: Icons.search_off, text: 'Ürün bulunamadı.');
     }
 
     return ListView.builder(
@@ -197,8 +192,15 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
       if (!product.isActive) 'Kullanım dışı',
     ].join(' · ');
     return _selected == null
-        ? ListTile(title: Text(product.name), subtitle: Text(details), onTap: () => _openForm(product))
+        ? ListTile(
+            leading: CategoryIcon(product.category),
+            title: Text(product.name),
+            subtitle: Text(details),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _openForm(product),
+          )
         : CheckboxListTile(
+            secondary: CategoryIcon(product.category),
             title: Text(product.name),
             subtitle: Text(details),
             value: _selected!.contains(product.id),

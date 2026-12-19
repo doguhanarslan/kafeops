@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api.dart';
+import '../../core/catalog/category_style.dart';
 import '../../core/models.dart';
 import '../../core/widgets.dart';
 import 'shortage.dart';
@@ -70,7 +71,11 @@ class _ReportSheetState extends ConsumerState<_ReportSheet> {
         'note': _note.text.trim(),
       });
       final report = ShortageReport.fromJson(json as Map<String, dynamic>);
-      final next = report.status == ShortageStatus.reported ? 'Müdür onayı bekleniyor.' : 'Müdür onayı gerekmiyor.';
+      final next = switch (report.status) {
+        ShortageStatus.reported => 'Müdür onayı bekleniyor.',
+        ShortageStatus.approved => 'Sipariş listesinde.',
+        _ => 'Siparişi verilmişti.',
+      };
       message = '${report.productName}: ${report.level.label}. $next';
     } on ApiException catch (e) {
       // Someone else was faster; the list is refreshed and shows their report.
@@ -96,10 +101,16 @@ class _ReportSheetState extends ConsumerState<_ReportSheet> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final open = widget.open;
-    final outStyle = FilledButton.styleFrom(
-      minimumSize: const Size.fromHeight(64),
-      backgroundColor: colors.error,
-      foregroundColor: colors.onError,
+    Widget levelButton(ShortageLevel level, String label, Color background, Color foreground) => FilledButton.icon(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size.fromHeight(72),
+        backgroundColor: background,
+        foregroundColor: foreground,
+        textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+      ),
+      onPressed: _busy ? null : () => _send(level),
+      icon: Icon(level.icon),
+      label: Text(label),
     );
 
     return SingleChildScrollView(
@@ -108,15 +119,17 @@ class _ReportSheetState extends ConsumerState<_ReportSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 16,
         children: [
-          Text(widget.product.name, style: theme.textTheme.headlineSmall),
+          Row(
+            spacing: 12,
+            children: [
+              CategoryIcon(widget.product.category),
+              Expanded(child: Text(widget.product.name, style: theme.textTheme.headlineSmall)),
+            ],
+          ),
           if (open != null) ...[
             Text('Zaten bildirildi: ${open.whoAndWhen}\n${open.level.label} · ${open.status.label}'),
             if (open.level == ShortageLevel.low)
-              FilledButton(
-                style: outStyle,
-                onPressed: _busy ? null : () => _send(ShortageLevel.out),
-                child: const Text('Tamamen bitti'),
-              ),
+              levelButton(ShortageLevel.out, 'Tamamen bitti', colors.error, colors.onError),
           ] else ...[
             Row(
               spacing: 12,
@@ -146,23 +159,9 @@ class _ReportSheetState extends ConsumerState<_ReportSheet> {
               spacing: 12,
               children: [
                 Expanded(
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(64),
-                      backgroundColor: colors.tertiary,
-                      foregroundColor: colors.onTertiary,
-                    ),
-                    onPressed: _busy ? null : () => _send(ShortageLevel.low),
-                    child: const Text('Azaldı'),
-                  ),
+                  child: levelButton(ShortageLevel.low, 'Azaldı', const Color(0xFFF5B942), const Color(0xFF3D2600)),
                 ),
-                Expanded(
-                  child: FilledButton(
-                    style: outStyle,
-                    onPressed: _busy ? null : () => _send(ShortageLevel.out),
-                    child: const Text('Bitti'),
-                  ),
-                ),
+                Expanded(child: levelButton(ShortageLevel.out, 'Bitti', colors.error, colors.onError)),
               ],
             ),
           ],

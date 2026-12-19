@@ -34,6 +34,15 @@ class StaffScreen extends ConsumerWidget {
       if (sure && context.mounted) await act(member, 'remove', '${member.fullName} şubeden çıkarıldı.');
     }
 
+    Future<void> setEmploymentType(StaffMember member, EmploymentType type) async {
+      final ok = await tryRun(
+        context,
+        () async => ref.read(apiProvider).put('/staff/${member.id}/employment-type', {'employmentType': type.api}),
+      );
+      ref.invalidate(staffProvider);
+      if (ok && context.mounted) showMessage(context, '${member.fullName}: ${type.label}');
+    }
+
     return Scaffold(
       appBar: AppBar(title: const Text('Personel')),
       body: AsyncList(
@@ -42,6 +51,7 @@ class StaffScreen extends ConsumerWidget {
         builder: (members) {
           final pending = members.where((m) => !m.isActive);
           return ListView(
+            padding: const EdgeInsets.only(bottom: 24),
             children: [
               if (pending.isNotEmpty) const _Header('Onay bekleyenler'),
               for (final member in pending)
@@ -49,7 +59,11 @@ class StaffScreen extends ConsumerWidget {
                   margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                   child: Column(
                     children: [
-                      ListTile(title: Text(member.fullName), subtitle: Text('${member.role.label} · ${member.email}')),
+                      ListTile(
+                        leading: Avatar(member.fullName),
+                        title: Text(member.fullName),
+                        subtitle: Text('${member.role.label} · ${member.email}'),
+                      ),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                         child: _canManage(member)
@@ -78,13 +92,25 @@ class StaffScreen extends ConsumerWidget {
               const _Header('Ekip'),
               for (final member in members.where((m) => m.isActive))
                 ListTile(
+                  leading: Avatar(member.fullName),
                   title: Text(member.fullName),
-                  subtitle: Text('${member.role.label} · ${member.email}'),
+                  subtitle: Text(
+                    '${[member.role.label, if (member.role != Role.owner) member.employmentType.label].join(' · ')}\n'
+                    '${member.email}',
+                  ),
                   trailing: _canManage(member)
-                      ? IconButton(
-                          tooltip: 'Şubeden çıkar',
-                          icon: const Icon(Icons.person_remove),
-                          onPressed: () => remove(member),
+                      ? PopupMenuButton<VoidCallback>(
+                          tooltip: 'Seçenekler',
+                          onSelected: (action) => action(),
+                          itemBuilder: (_) => [
+                            for (final type in EmploymentType.values)
+                              if (type != member.employmentType)
+                                PopupMenuItem(
+                                  value: () => setEmploymentType(member, type),
+                                  child: Text('${type.label} yap'),
+                                ),
+                            PopupMenuItem(value: () => remove(member), child: const Text('Şubeden çıkar')),
+                          ],
                         )
                       : null,
                 ),

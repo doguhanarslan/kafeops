@@ -26,7 +26,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) => FormPage(
     children: [
-      const SizedBox(height: 48),
+      const SizedBox(height: 32),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: CircleAvatar(
+          radius: 36,
+          backgroundColor: Theme.of(context).colorScheme.primary,
+          child: Icon(Icons.coffee, size: 36, color: Theme.of(context).colorScheme.onPrimary),
+        ),
+      ),
       Text(appName, style: Theme.of(context).textTheme.headlineLarge),
       Text('Devam etmek için giriş yap.', style: Theme.of(context).textTheme.bodyLarge),
       EmailField(controller: _email),

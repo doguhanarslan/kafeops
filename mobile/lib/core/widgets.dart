@@ -19,6 +19,7 @@ String errorText(Object error) => switch (error is ApiException ? error.code : '
   'product_not_found' => 'Ürün bulunamadı.',
   'already_reported' => 'Bu ürün zaten bildirildi.',
   'member_not_found' => 'Kişi bulunamadı.',
+  'future_date' => 'Gelecek bir gün işaretlenemez.',
   'invalid_input' => 'Bilgileri kontrol edip tekrar dene.',
   _ => 'Bir sorun oluştu. Tekrar dene.',
 };
@@ -126,12 +127,81 @@ class ErrorRetry extends StatelessWidget {
   );
 }
 
+class IconCircle extends StatelessWidget {
+  const IconCircle({super.key, required this.icon, required this.color});
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => CircleAvatar(
+    radius: 22,
+    backgroundColor: color.withValues(alpha: 0.12),
+    child: Icon(icon, color: color),
+  );
+}
+
+/// Initials of a person, always in the same colour for the same name.
+class Avatar extends StatelessWidget {
+  const Avatar(this.name, {super.key});
+  final String name;
+
+  static const _colors = [
+    Color(0xFF0F6B5C),
+    Color(0xFF6750A4),
+    Color(0xFFB4541A),
+    Color(0xFF1769AA),
+    Color(0xFFB0457B),
+    Color(0xFF6F4E37),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final words = name.trim().split(RegExp(r'\s+'));
+    final initials = [words.first, if (words.length > 1) words.last].map((w) => w.characters.take(1)).join();
+    final color = _colors[name.codeUnits.fold(0, (sum, unit) => sum + unit) % _colors.length];
+    return ExcludeSemantics(
+      child: CircleAvatar(
+        radius: 22,
+        backgroundColor: color.withValues(alpha: 0.14),
+        child: Text(
+          initials,
+          style: TextStyle(color: color, fontWeight: FontWeight.w700),
+        ),
+      ),
+    );
+  }
+}
+
+/// Shown instead of an empty list. Scrollable, so pull-to-refresh still works.
+class EmptyList extends StatelessWidget {
+  const EmptyList({super.key, required this.icon, required this.text});
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.all(40),
+    children: [
+      Icon(icon, size: 56, color: Theme.of(context).colorScheme.outline),
+      const SizedBox(height: 16),
+      Text(text, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyLarge),
+    ],
+  );
+}
+
 /// One row of filters that scrolls sideways; exactly one is selected.
 class FilterChips<T> extends StatelessWidget {
-  const FilterChips({super.key, required this.options, required this.selected, required this.onSelected});
+  const FilterChips({
+    super.key,
+    required this.options,
+    required this.selected,
+    required this.onSelected,
+    required this.iconOf,
+  });
   final Map<T, String> options;
   final T selected;
   final ValueChanged<T> onSelected;
+  final IconData Function(T option) iconOf;
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
@@ -141,7 +211,12 @@ class FilterChips<T> extends StatelessWidget {
       spacing: 8,
       children: [
         for (final MapEntry(:key, :value) in options.entries)
-          ChoiceChip(label: Text(value), selected: key == selected, onSelected: (_) => onSelected(key)),
+          ChoiceChip(
+            avatar: Icon(iconOf(key)),
+            label: Text(value),
+            selected: key == selected,
+            onSelected: (_) => onSelected(key),
+          ),
       ],
     ),
   );

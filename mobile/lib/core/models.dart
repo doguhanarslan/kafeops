@@ -10,6 +10,17 @@ enum Role {
   static Role parse(String value) => values.firstWhere((r) => r.api == value);
 }
 
+enum EmploymentType {
+  fullTime('FullTime', 'Full-time'),
+  partTime('PartTime', 'Part-time');
+
+  const EmploymentType(this.api, this.label);
+  final String api;
+  final String label;
+
+  static EmploymentType parse(String value) => values.firstWhere((t) => t.api == value);
+}
+
 enum Unit {
   piece('Piece', 'adet'),
   pack('Pack', 'paket'),
@@ -54,12 +65,14 @@ class StaffMember {
     : id = json['membershipId'] as String,
       fullName = json['fullName'] as String,
       email = json['email'] as String,
+      employmentType = EmploymentType.parse(json['employmentType'] as String),
       role = Role.parse(json['role'] as String),
       isActive = json['status'] == 'Active';
 
   final String id;
   final String fullName;
   final String email;
+  final EmploymentType employmentType;
   final Role role;
   final bool isActive;
 }

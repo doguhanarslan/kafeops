@@ -6,6 +6,8 @@ import 'core/catalog/suppliers_screen.dart';
 import 'core/models.dart';
 import 'core/staff/join_code_screen.dart';
 import 'core/staff/staff_screen.dart';
+import 'core/widgets.dart';
+import 'modules/attendance/attendance_screen.dart';
 import 'modules/shortage/report_screen.dart';
 
 /// Outside core because it brings core and the modules together.
@@ -14,42 +16,126 @@ class HomeScreen extends StatelessWidget {
   final Membership membership;
 
   @override
-  Widget build(BuildContext context) => membership.role == Role.staff
-      ? ReportScreen(title: membership.branchName, actions: const [LogOutButton()])
-      : Scaffold(
-          appBar: AppBar(title: Text(membership.branchName), actions: const [LogOutButton()]),
-          body: ListView(
+  Widget build(BuildContext context) {
+    final role = membership.role;
+    if (role == Role.staff) return ReportScreen(title: membership.branchName, actions: const [LogOutButton()]);
+
+    return Scaffold(
+      appBar: AppBar(title: Text(membership.branchName), actions: const [LogOutButton()]),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: [
+          if (role == Role.manager) ...[const _ReportCard(), const SizedBox(height: 12)],
+          GridView(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 260,
+              mainAxisExtent: 84 + MediaQuery.textScalerOf(context).scale(64),
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+            ),
             children: [
-              if (membership.role == Role.manager)
-                const _Item(
-                  icon: Icons.add_alert,
-                  title: 'Eksik ürün bildir',
-                  screen: ReportScreen(title: 'Eksik ürün bildir'),
-                ),
-              const _Item(icon: Icons.inventory_2, title: 'Ürünler', screen: ProductsScreen()),
-              const _Item(icon: Icons.local_shipping, title: 'Tedarikçiler', screen: SuppliersScreen()),
+              _Item(
+                icon: Icons.event_available,
+                color: const Color(0xFF1769AA),
+                title: 'Kim çalıştı?',
+                text: 'Günlük çalışan listesi',
+                screen: AttendanceScreen(canEdit: role == Role.manager),
+              ),
               _Item(
                 icon: Icons.group,
+                color: const Color(0xFF6750A4),
                 title: 'Personel',
-                screen: StaffScreen(myRole: membership.role),
+                text: 'Onayla, ekibi yönet',
+                screen: StaffScreen(myRole: role),
               ),
-              const _Item(icon: Icons.key, title: 'Katılım kodu', screen: JoinCodeScreen()),
+              const _Item(
+                icon: Icons.coffee,
+                color: Color(0xFF6F4E37),
+                title: 'Ürünler',
+                text: 'Ürün listesini düzenle',
+                screen: ProductsScreen(),
+              ),
+              const _Item(
+                icon: Icons.local_shipping,
+                color: Color(0xFFB4541A),
+                title: 'Tedarikçiler',
+                text: 'Kimden alıyorsun?',
+                screen: SuppliersScreen(),
+              ),
+              const _Item(
+                icon: Icons.key,
+                color: Color(0xFF8A6D00),
+                title: 'Katılım kodu',
+                text: 'Ekibini davet et',
+                screen: JoinCodeScreen(),
+              ),
             ],
           ),
-        );
+        ],
+      ),
+    );
+  }
+}
+
+void _open(BuildContext context, Widget screen) =>
+    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => screen));
+
+class _ReportCard extends StatelessWidget {
+  const _ReportCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Card(
+      color: colors.primary,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        iconColor: colors.onPrimary,
+        textColor: colors.onPrimary,
+        leading: const Icon(Icons.add_alert, size: 32),
+        title: const Text('Eksik ürün bildir', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+        subtitle: const Text('Azalan veya biten ürünü seç'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => _open(context, const ReportScreen(title: 'Eksik ürün bildir')),
+      ),
+    );
+  }
 }
 
 class _Item extends StatelessWidget {
-  const _Item({required this.icon, required this.title, required this.screen});
+  const _Item({required this.icon, required this.color, required this.title, required this.text, required this.screen});
   final IconData icon;
+  final Color color;
   final String title;
+  final String text;
   final Widget screen;
 
   @override
-  Widget build(BuildContext context) => ListTile(
-    leading: Icon(icon),
-    title: Text(title),
-    trailing: const Icon(Icons.chevron_right),
-    onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => screen)),
-  );
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: InkWell(
+        onTap: () => _open(context, screen),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              IconCircle(icon: icon, color: color),
+              const Spacer(),
+              Text(title, maxLines: 1, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+              Text(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

@@ -9,8 +9,19 @@ class LogOutButton extends ConsumerWidget {
   const LogOutButton({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) =>
-      TextButton(onPressed: () => ref.read(sessionProvider.notifier).logOut(), child: const Text('Çıkış yap'));
+  Widget build(BuildContext context, WidgetRef ref) => IconButton(
+    tooltip: 'Çıkış yap',
+    icon: const Icon(Icons.logout),
+    onPressed: () async {
+      final sure = await confirm(
+        context,
+        title: 'Çıkış yapılsın mı?',
+        text: 'Tekrar girmek için e-posta ve şifren gerekecek.',
+        action: 'Çıkış yap',
+      );
+      if (sure && context.mounted) await ref.read(sessionProvider.notifier).logOut();
+    },
+  );
 }
 
 /// Shown to users who do not belong to any branch yet.
@@ -52,7 +63,8 @@ class _Choice extends StatelessWidget {
     clipBehavior: Clip.antiAlias,
     child: ListTile(
       contentPadding: const EdgeInsets.all(16),
-      leading: Icon(icon, size: 32),
+      leading: IconCircle(icon: icon, color: Theme.of(context).colorScheme.primary),
+      trailing: const Icon(Icons.chevron_right),
       title: Text(title, style: Theme.of(context).textTheme.titleMedium),
       subtitle: Text(text),
       onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => screen)),

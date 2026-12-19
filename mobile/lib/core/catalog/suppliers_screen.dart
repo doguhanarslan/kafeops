@@ -24,26 +24,34 @@ class SuppliersScreen extends ConsumerWidget {
       body: AsyncList(
         value: ref.watch(suppliersProvider),
         onRefresh: () => ref.refresh(suppliersProvider.future),
-        builder: (suppliers) => ListView(
-          padding: const EdgeInsets.only(bottom: 88),
-          children: [
-            if (suppliers.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(32),
-                child: Text(
-                  'Henüz tedarikçi yok. Ekledikten sonra ürünlere atayabilirsin.',
-                  textAlign: TextAlign.center,
-                ),
+        builder: (suppliers) => suppliers.isEmpty
+            ? const EmptyList(
+                icon: Icons.local_shipping,
+                text: 'Henüz tedarikçi yok. Ekledikten sonra ürünlere atayabilirsin.',
+              )
+            : ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                children: [
+                  for (final supplier in suppliers)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Card(
+                        child: ListTile(
+                          leading: IconCircle(
+                            icon: supplier.type == SupplierType.hq ? Icons.business : Icons.local_shipping,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                          title: Text(supplier.name),
+                          subtitle: Text(
+                            [supplier.type.label, if (supplier.phone != null) '+${supplier.phone}'].join(' · '),
+                          ),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => openForm(supplier),
+                        ),
+                      ),
+                    ),
+                ],
               ),
-            for (final supplier in suppliers)
-              ListTile(
-                title: Text(supplier.name),
-                subtitle: Text([supplier.type.label, if (supplier.phone != null) '+${supplier.phone}'].join(' · ')),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => openForm(supplier),
-              ),
-          ],
-        ),
       ),
     );
   }

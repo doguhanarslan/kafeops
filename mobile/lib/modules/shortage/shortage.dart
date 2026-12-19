@@ -1,17 +1,20 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart' show DateUtils;
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/api.dart';
 import '../../core/catalog/catalog.dart';
 import '../../core/models.dart';
 
 enum ShortageLevel {
-  low('Low', 'Azaldı'),
-  out('Out', 'Bitti');
+  low('Low', 'Azaldı', Icons.trending_down, Color(0xFFFFE7B8), Color(0xFF5C3A00)),
+  out('Out', 'Bitti', Icons.block, Color(0xFFFFDAD6), Color(0xFF8C1010));
 
-  const ShortageLevel(this.api, this.label);
+  const ShortageLevel(this.api, this.label, this.icon, this.background, this.foreground);
   final String api;
   final String label;
+  final IconData icon;
+  final Color background;
+  final Color foreground;
 
   static ShortageLevel parse(String value) => values.firstWhere((l) => l.api == value);
 }
