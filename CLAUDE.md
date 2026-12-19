@@ -28,11 +28,13 @@ Solo developer (Kaan). Goal: working product used daily in a pilot branch (Coffe
   src/Core             # tenancy, users, roles, catalog, suppliers, notifications
   src/Modules/Shortage # module 1
   src/Modules/Attendance # who worked on a day
+  src/Modules/Waste    # what was thrown away
   tests/
 /mobile
   lib/core             # auth, api client, tenant context, shared widgets
   lib/modules/shortage
   lib/modules/attendance
+  lib/modules/waste
 ```
 Each module: own folder, own EF configuration, registers itself via `AddXModule()`. Modules depend on Core, never on each other.
 
@@ -85,9 +87,16 @@ Simple record of who worked on a day. Not a schedule, no hours, not a basis for 
 - Members are tagged FullTime or PartTime (on Membership), set by whoever approves that role.
 - People who left stay visible on the days they worked.
 
+## Module 2: Waste (Zayi)
+- Staff and Manager record product, quantity, reason and an optional note. No approval. Always dated now.
+- Reasons: Expired, Spoiled, Broken, Mistake, Unsold, Other.
+- Report per day, week and month (Turkish time) for Manager and Owner: totals per unit and per product, search, filters by category and reason.
+- Only the Manager can delete an entry made by mistake; there is no editing.
+- No photo and no cost for now.
+
 ## Roadmap
 1. Core + Shortage  ← current
-2. Waste (Fire): log product, qty, reason, photo; monthly report. Reuses catalog.
+2. Waste (Zayi)  ← built, without photo
 3. Shift handover notes / announcements
 4. Checklists (opening/closing/cleaning, photo), temperature & machine logs
 Later / maybe: stock count, HQ comparison reports, training & recipes. Not planned: shift scheduling & payroll.

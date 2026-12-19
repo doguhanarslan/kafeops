@@ -10,9 +10,10 @@ import 'shortage.dart';
 
 /// Made to report a shortage within seconds: tap a product, then tap how bad it is.
 class ReportScreen extends ConsumerStatefulWidget {
-  const ReportScreen({super.key, required this.title, this.actions});
+  const ReportScreen({super.key, required this.title, this.actions, this.floatingActionButton});
   final Widget title;
   final List<Widget>? actions;
+  final Widget? floatingActionButton;
 
   @override
   ConsumerState<ReportScreen> createState() => _ReportScreenState();
@@ -60,6 +61,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: widget.title, actions: widget.actions),
+    floatingActionButton: widget.floatingActionButton,
     body: AsyncList(value: ref.watch(reportBoardProvider), onRefresh: _refresh, builder: _board),
   );
 
@@ -102,7 +104,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
           child: products.isEmpty
               ? const EmptyList(icon: Icons.search_off, text: 'Ürün bulunamadı.')
               : GridView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  padding: EdgeInsets.fromLTRB(16, 8, 16, widget.floatingActionButton == null ? 24 : 96),
                   physics: const AlwaysScrollableScrollPhysics(),
                   gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: 240,

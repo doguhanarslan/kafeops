@@ -4,6 +4,7 @@
     <ProjectReference Include="..\Core\Core.csproj" />
     <ProjectReference Include="..\Modules\Attendance\Modules.Attendance.csproj" />
     <ProjectReference Include="..\Modules\Shortage\Modules.Shortage.csproj" />
+    <ProjectReference Include="..\Modules\Waste\Modules.Waste.csproj" />
   </ItemGroup>
 
   <ItemGroup>

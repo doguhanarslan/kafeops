@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/api.dart';
 import '../../core/catalog/category_style.dart';
 import '../../core/models.dart';
+import '../../core/quantity_field.dart';
 import '../../core/widgets.dart';
-import 'quantity_field.dart';
 import 'shortage.dart';
 
 /// Returns the message to show afterwards, or null when nothing was sent.

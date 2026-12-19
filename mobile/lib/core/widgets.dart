@@ -20,6 +20,7 @@ String errorText(Object error) => switch (error is ApiException ? error.code : '
   'already_reported' => 'Bu ürün zaten bildirildi.',
   'report_not_found' => 'Bildirim bulunamadı.',
   'member_not_found' => 'Kişi bulunamadı.',
+  'waste_not_found' => 'Kayıt bulunamadı, silinmiş olabilir.',
   'future_date' => 'Gelecek bir gün işaretlenemez.',
   'invalid_input' => 'Bilgileri kontrol edip tekrar dene.',
   _ => 'Bir sorun oluştu. Tekrar dene.',

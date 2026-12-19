@@ -4,11 +4,13 @@ using Api.Catalog;
 using Api.Notifications;
 using Api.Shortages;
 using Api.Tenancy;
+using Api.Waste;
 using Core;
 using Core.Data;
 using Microsoft.EntityFrameworkCore;
 using Modules.Attendance;
 using Modules.Shortage;
+using Modules.Waste;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -18,6 +20,7 @@ var connectionString = builder.Configuration.GetConnectionString("Default")
 builder.Services.AddCore(connectionString);
 builder.Services.AddShortageModule();
 builder.Services.AddAttendanceModule();
+builder.Services.AddWasteModule();
 builder.Services.AddAuth(builder.Configuration);
 builder.Services.AddPush(builder.Configuration);
 builder.Services.AddValidation();
@@ -47,5 +50,6 @@ app.MapDeviceEndpoints();
 app.MapCatalogEndpoints();
 app.MapShortageEndpoints();
 app.MapAttendanceEndpoints();
+app.MapWasteEndpoints();
 
 app.Run();

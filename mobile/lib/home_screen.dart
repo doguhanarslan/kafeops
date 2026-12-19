@@ -11,6 +11,8 @@ import 'modules/attendance/attendance_screen.dart';
 import 'modules/shortage/approvals_screen.dart';
 import 'modules/shortage/orders_screen.dart';
 import 'modules/shortage/report_screen.dart';
+import 'modules/waste/record_waste_screen.dart';
+import 'modules/waste/waste_screen.dart';
 
 /// Outside core because it brings core and the modules together.
 class HomeScreen extends StatelessWidget {
@@ -20,7 +22,17 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final role = membership.role;
-    if (role == Role.staff) return ReportScreen(title: _BranchTitle(membership), actions: const [LogOutButton()]);
+    if (role == Role.staff) {
+      return ReportScreen(
+        title: _BranchTitle(membership),
+        actions: const [LogOutButton()],
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: () => _open(context, const RecordWasteScreen()),
+          icon: const Icon(Icons.delete_outline),
+          label: const Text('Zayi ekle'),
+        ),
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(title: _BranchTitle(membership), actions: const [LogOutButton()]),
@@ -51,6 +63,13 @@ class HomeScreen extends StatelessWidget {
                 title: 'Kim çalıştı?',
                 text: 'Gün, hafta, ay',
                 screen: AttendanceScreen(canEdit: role == Role.manager),
+              ),
+              _Item(
+                icon: Icons.delete_outline,
+                color: const Color(0xFFB3261E),
+                title: 'Zayi',
+                text: 'Ne kadar, neden?',
+                screen: WasteScreen(canEdit: role == Role.manager),
               ),
               _Item(
                 icon: Icons.group,

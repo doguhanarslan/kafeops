@@ -5,7 +5,7 @@ import 'package:branchops/core/api.dart';
 import 'package:branchops/core/push.dart';
 import 'package:branchops/core/widgets.dart';
 import 'package:branchops/main.dart';
-import 'package:branchops/modules/attendance/attendance.dart';
+import 'package:branchops/core/period.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -197,6 +197,8 @@ void main() {
       return http.Response('', 204);
     };
     await start(tester);
+    await tester.ensureVisible(find.text('Ürünler'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Ürünler'));
     await tester.pumpAndSettle();
 
@@ -234,6 +236,8 @@ void main() {
     routes['GET /suppliers'] = (_) => json([]);
     routes['GET /products'] = (_) => json([product('p1', 'Süt', 'İçecek'), product('p2', 'Peçete', 'Sarf')]);
     await start(tester);
+    await tester.ensureVisible(find.text('Ürünler'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Ürünler'));
     await tester.pumpAndSettle();
 
@@ -336,6 +340,140 @@ void main() {
     await tester.tap(find.text('${today.day}'));
     await tester.pumpAndSettle();
     expect(find.text('1 kişi çalıştı'), findsOneWidget); // Back to the day view.
+  });
+
+  group('waste', () {
+    late List<Map<String, dynamic>> entries;
+
+    Map<String, dynamic> entry(String id, String name, String category, String unit, double quantity, String reason) =>
+        {
+          'id': id,
+          'productId': 'p$name',
+          'productName': name,
+          'category': category,
+          'unit': unit,
+          'quantity': quantity,
+          'reason': reason,
+          'note': id == 'w1' ? 'Dolapta kalmış' : null,
+          'recordedBy': 'Ali Barista',
+          'recordedAt': '2026-01-05T09:30:00Z',
+        };
+
+    setUp(() {
+      entries = [
+        entry('w1', 'Süt', 'İçecek', 'Liter', 0.1, 'Expired'),
+        entry('w2', 'Süt', 'İçecek', 'Liter', 0.2, 'Broken'),
+        entry('w3', 'Kruvasan', 'Yiyecek', 'Piece', 4, 'Unsold'),
+      ];
+      routes['GET /waste'] = (_) => json(entries);
+    });
+
+    Future<void> openScreen(WidgetTester tester, String role) async {
+      // As tall as a phone; the default test screen is wide and low.
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.625;
+      addTearDown(tester.view.reset);
+      routes['GET /memberships'] = (_) => json([membership(role, 'Active')]);
+      await start(tester);
+      await tester.ensureVisible(find.text('Zayi'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Zayi'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('is added up per day, week and month', (tester) async {
+      await openScreen(tester, 'Owner');
+      expect(find.text('4 adet · 0,3 L'), findsOneWidget);
+      expect(find.text('0,3 L'), findsOneWidget);
+      expect(find.text('Zayi ekle'), findsNothing); // Owners only read.
+
+      String day(DateTime d) => d.toIso8601String().substring(0, 10);
+      final today = DateUtils.dateOnly(DateTime.now());
+      for (final span in [Span.week, Span.month]) {
+        await tester.tap(find.text(span.label));
+        await tester.pumpAndSettle();
+        final period = span.periodOf(today);
+        expect(requests.last.url.queryParameters, {'from': day(period.first), 'to': day(period.last)});
+      }
+    });
+
+    testWidgets('is searched and filtered by category and reason', (tester) async {
+      await openScreen(tester, 'Owner');
+
+      await tester.enterText(find.byType(TextField), 'sut');
+      await tester.pumpAndSettle();
+      expect(find.text('Kruvasan'), findsNothing);
+      expect(find.text('Toplam zayi · 2 kayıt'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Döküldü / kırıldı'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Döküldü / kırıldı'));
+      await tester.pumpAndSettle();
+      expect(find.text('0,2 L'), findsNWidgets(2)); // The total and the product.
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Yiyecek'));
+      await tester.pumpAndSettle();
+      expect(find.text('Aramana uyan kayıt yok.'), findsOneWidget);
+    });
+
+    testWidgets('can be deleted by the manager after a confirmation', (tester) async {
+      routes['DELETE /waste/w1'] = (_) {
+        entries.removeAt(0);
+        return http.Response('', 204);
+      };
+      await openScreen(tester, 'Manager');
+      await tester.tap(find.text('Süt'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Not: Dolapta kalmış'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Sil').first);
+      await tester.pumpAndSettle();
+      expect(requests.where((r) => r.method == 'DELETE'), isEmpty);
+      await tester.tap(find.widgetWithText(FilledButton, 'Sil'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Kayıt silindi.'), findsOneWidget);
+      expect(find.textContaining('Dolapta kalmış'), findsNothing);
+    });
+
+    testWidgets('is recorded by staff with an amount and a reason', (tester) async {
+      routes['GET /memberships'] = (_) => json([membership('Staff', 'Active')]);
+      routes['GET /shortages'] = (_) => json([]);
+      routes['GET /shortages/frequent'] = (_) => json([]);
+      routes['GET /products'] = (_) => json([
+        product('p1', 'Süt', 'İçecek'),
+        product('p2', 'Peçete', 'Sarf'),
+        {...product('p3', 'Eski ürün', 'Sarf'), 'isActive': false},
+      ]);
+      routes['POST /waste'] = (_) => http.Response('', 204);
+      await start(tester);
+      await tester.tap(find.text('Zayi ekle'));
+      await tester.pumpAndSettle();
+      expect(find.text('Eski ürün'), findsNothing);
+
+      await tester.tap(find.text('Süt'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Artır'));
+      await tester.ensureVisible(find.text('Kaydet'));
+      await tester.tap(find.text('Kaydet'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nedenini seç.'), findsOneWidget);
+      expect(requests.where((r) => r.method == 'POST'), isEmpty);
+
+      await tester.tap(find.text('Tarihi geçti'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Kaydet'));
+      await tester.tap(find.text('Kaydet'));
+      await tester.pumpAndSettle();
+
+      expect(jsonDecode(requests.singleWhere((r) => r.method == 'POST').body), {
+        'productId': 'p1',
+        'quantity': 2.0,
+        'reason': 'Expired',
+        'note': '',
+      });
+      expect(find.text('Zayi kaydedildi: Süt, 2 L'), findsOneWidget);
+    });
   });
 
   testWidgets('screens end above the system navigation bar', (tester) async {

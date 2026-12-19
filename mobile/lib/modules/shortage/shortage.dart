@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/api.dart';
 import '../../core/catalog/catalog.dart';
 import '../../core/models.dart';
+import '../../core/period.dart';
 
 enum ShortageLevel {
   low('Low', 'Azaldı', Icons.trending_down, Color(0xFFFFE7B8), Color(0xFF5C3A00)),
@@ -63,13 +64,6 @@ class ShortageReport {
 
   /// For example "Ali Barista, bugün 14:05".
   String get whoAndWhen => '$reportedBy, ${dayAndTime(reportedAt)}';
-}
-
-/// For example "bugün 14:05" or "18.12 09:30".
-String dayAndTime(DateTime time) {
-  String two(int n) => n.toString().padLeft(2, '0');
-  final day = DateUtils.isSameDay(DateTime.now(), time) ? 'bugün' : '${two(time.day)}.${two(time.month)}';
-  return '$day ${two(time.hour)}:${two(time.minute)}';
 }
 
 /// Everything not yet received or rejected.

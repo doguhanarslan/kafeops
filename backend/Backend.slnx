@@ -10,6 +10,9 @@
   <Folder Name="/src/Modules/Shortage/">
     <Project Path="src/Modules/Shortage/Modules.Shortage.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Waste/">
+    <Project Path="src/Modules/Waste/Modules.Waste.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Api.Tests/Api.Tests.csproj" />
   </Folder>

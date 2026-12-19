@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/models.dart';
+import 'models.dart';
 
 /// Null when the text is not an amount the server accepts. Takes a decimal comma as well.
 double? parseQuantity(String text) {

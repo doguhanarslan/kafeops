@@ -2,8 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api.dart';
+import '../../core/quantity_field.dart';
 import '../../core/widgets.dart';
-import 'quantity_field.dart';
 import 'shortage.dart';
 import 'status_card.dart';
 
