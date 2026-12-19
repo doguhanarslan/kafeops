@@ -1,0 +1,254 @@
+import 'dart:convert';
+
+import 'package:branchops/core/api.dart';
+import 'package:branchops/core/widgets.dart';
+import 'package:branchops/main.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+
+class MemoryTokenStore implements TokenStore {
+  MemoryTokenStore([this.tokens]);
+  Tokens? tokens;
+
+  @override
+  Future<Tokens?> read() async => tokens;
+
+  @override
+  Future<void> write(Tokens? value) async => tokens = value;
+}
+
+http.Response json(Object? body, [int status = 200]) =>
+    http.Response.bytes(utf8.encode(jsonEncode(body)), status, headers: {'content-type': 'application/json'});
+
+Map<String, dynamic> membership(String role, String status) => {
+  'branchId': 'b1',
+  'branchName': 'Antares',
+  'role': role,
+  'status': status,
+};
+
+Map<String, dynamic> product(String id, String name, String category, [String? supplierId]) => {
+  'id': id,
+  'name': name,
+  'category': category,
+  'unit': 'Liter',
+  'defaultSupplierId': supplierId,
+  'isActive': true,
+};
+
+void main() {
+  /// Answers "METHOD /path" from [routes]; records every request.
+  late List<http.Request> requests;
+  late Map<String, http.Response Function(http.Request)> routes;
+  late MemoryTokenStore store;
+
+  MockClient client() => MockClient((request) async {
+    requests.add(request);
+    return routes['${request.method} ${request.url.path}']?.call(request) ?? json({'code': 'unexpected'}, 500);
+  });
+
+  Future<void> start(WidgetTester tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [tokenStoreProvider.overrideWithValue(store), httpClientProvider.overrideWithValue(client())],
+        child: const App(),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  setUp(() {
+    requests = [];
+    routes = {};
+    store = MemoryTokenStore(const Tokens('access', 'refresh'));
+  });
+
+  testWidgets('login shows server errors, then opens the branch', (tester) async {
+    store = MemoryTokenStore();
+    var accept = false;
+    routes['POST /auth/login'] = (_) =>
+        accept ? json({'accessToken': 'a', 'refreshToken': 'r'}) : json({'code': 'invalid_credentials'}, 401);
+    routes['GET /memberships'] = (_) => json([membership('Owner', 'Active')]);
+    await start(tester);
+
+    await tester.tap(find.text('Giriş yap'));
+    await tester.pumpAndSettle();
+    expect(find.text('Geçerli bir e-posta yaz'), findsOneWidget);
+    expect(requests, isEmpty);
+
+    await tester.enterText(find.byType(TextFormField).first, 'kaan@example.com');
+    await tester.enterText(find.byType(TextFormField).last, 'password');
+    await tester.tap(find.text('Giriş yap'));
+    await tester.pumpAndSettle();
+    expect(find.text('E-posta veya şifre hatalı.'), findsOneWidget);
+
+    accept = true;
+    await tester.tap(find.text('Giriş yap'));
+    await tester.pumpAndSettle();
+    expect(find.text('Antares'), findsOneWidget);
+    expect(find.text('Tedarikçiler'), findsOneWidget);
+    expect(store.tokens?.refresh, 'r');
+  });
+
+  testWidgets('pending user only sees the waiting screen until approved', (tester) async {
+    var status = 'Pending';
+    routes['GET /memberships'] = (_) => json([membership('Staff', status)]);
+    await start(tester);
+    expect(find.text('Onay bekleniyor'), findsOneWidget);
+
+    await tester.tap(find.text('Durumu kontrol et'));
+    await tester.pumpAndSettle();
+    expect(find.text('İsteğin hâlâ onay bekliyor.'), findsOneWidget);
+
+    status = 'Active';
+    await tester.tap(find.text('Durumu kontrol et'));
+    await tester.pumpAndSettle();
+    expect(find.text('Antares'), findsOneWidget);
+    expect(find.text('Ürünler'), findsNothing); // Staff do not manage the catalog.
+  });
+
+  testWidgets('new user joins a branch from the onboarding screen', (tester) async {
+    var joined = false;
+    routes['GET /memberships'] = (_) => json([if (joined) membership('Manager', 'Pending')]);
+    routes['POST /memberships/join'] = (_) {
+      joined = true;
+      return json(membership('Manager', 'Pending'));
+    };
+    await start(tester);
+
+    await tester.tap(find.text('Şubeye katıl'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'ABCD2345');
+    await tester.tap(find.text('Müdür'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Katılma isteği gönder'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Onay bekleniyor'), findsOneWidget); // The join form was closed as well.
+    final body = requests.singleWhere((r) => r.url.path == '/memberships/join').body;
+    expect(jsonDecode(body), {'joinCode': 'ABCD2345', 'role': 'Manager'});
+  });
+
+  testWidgets('a removed member is sent out of the open screen', (tester) async {
+    var removed = false;
+    routes['GET /memberships'] = (_) => json([if (!removed) membership('Manager', 'Active')]);
+    routes['GET /suppliers'] = (_) => json({'code': 'no_branch_access'}, 403);
+    await start(tester);
+
+    removed = true;
+    await tester.tap(find.text('Tedarikçiler'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hoş geldin'), findsOneWidget);
+  });
+
+  testWidgets('a new supplier can be created while assigning it to a whole category', (tester) async {
+    final suppliers = <Map<String, dynamic>>[];
+    String? assigned;
+    routes['GET /memberships'] = (_) => json([membership('Manager', 'Active')]);
+    routes['GET /suppliers'] = (_) => json(suppliers);
+    routes['GET /products'] = (_) => json([
+      product('p1', 'Süt', 'İçecek', assigned),
+      product('p2', 'Soda', 'İçecek', assigned),
+      product('p3', 'Peçete', 'Sarf'),
+    ]);
+    routes['POST /suppliers'] = (_) {
+      suppliers.add({'id': 's1', 'name': 'Sütçü', 'type': 'External', 'whatsAppPhone': null});
+      return json(suppliers.single);
+    };
+    routes['POST /products/assign-supplier'] = (_) {
+      assigned = 's1';
+      return http.Response('', 204);
+    };
+    await start(tester);
+    await tester.tap(find.text('Ürünler'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Seç'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tümünü seç').first);
+    await tester.pumpAndSettle();
+    // The button must stay above the keyboard, which is open after a search.
+    tester.view.viewInsets = const FakeViewPadding(bottom: 600);
+    await tester.pumpAndSettle();
+    final keyboardTop = (tester.view.physicalSize.height - 600) / tester.view.devicePixelRatio;
+    expect(tester.getBottomLeft(find.text('Tedarikçi ata')).dy, lessThan(keyboardTop));
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tedarikçi ata'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Yeni tedarikçi ekle'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'Sütçü');
+    await tester.tap(find.text('Kaydet'));
+    await tester.pumpAndSettle();
+
+    final body = requests.singleWhere((r) => r.url.path == '/products/assign-supplier').body;
+    expect(jsonDecode(body), {
+      'productIds': ['p1', 'p2'],
+      'supplierId': 's1',
+    });
+    expect(requests.last.headers['X-Branch-Id'], 'b1');
+    expect(find.text('L · Sütçü'), findsNWidgets(2));
+    expect(find.text('L · Tedarikçi yok'), findsOneWidget);
+  });
+
+  testWidgets('start-up without a connection can be retried', (tester) async {
+    routes['GET /memberships'] = (_) => throw http.ClientException('offline');
+    await start(tester);
+    expect(find.textContaining('Sunucuya ulaşılamadı'), findsOneWidget);
+    expect(store.tokens, isNotNull); // Still logged in.
+
+    routes['GET /memberships'] = (_) => json([membership('Owner', 'Active')]);
+    await tester.tap(find.text('Tekrar dene'));
+    await tester.pumpAndSettle();
+    expect(find.text('Antares'), findsOneWidget);
+  });
+
+  group('expired access token', () {
+    http.Response protected(http.Request r) =>
+        r.headers['Authorization'] == 'Bearer new' ? json([]) : http.Response('', 401);
+
+    test('is renewed once for simultaneous requests', () async {
+      routes = {
+        'GET /products': protected,
+        'GET /suppliers': protected,
+        'POST /auth/refresh': (_) => json({'accessToken': 'new', 'refreshToken': 'new-refresh'}),
+      };
+      final api = Api(client(), store);
+      await api.restore();
+
+      await Future.wait([api.get('/products'), api.get('/suppliers')]);
+
+      expect(requests.where((r) => r.url.path == '/auth/refresh'), hasLength(1));
+      expect(store.tokens?.refresh, 'new-refresh');
+    });
+
+    test('ends the session when it cannot be renewed', () async {
+      routes = {
+        'GET /products': protected,
+        'POST /auth/refresh': (_) => json({'code': 'invalid_refresh_token'}, 401),
+      };
+      var lost = false;
+      final api = Api(client(), store)..onSessionLost = () => lost = true;
+      await api.restore();
+
+      await expectLater(
+        api.get('/products'),
+        throwsA(isA<ApiException>().having((e) => e.code, 'code', 'session_expired')),
+      );
+
+      expect(lost, isTrue);
+      expect(store.tokens, isNull);
+    });
+  });
+
+  test('search ignores case and Turkish accents', () {
+    expect(searchKey('SÜT'), searchKey('süt'));
+    expect(searchKey('Çilek IŞIK İçecek'), 'cilek isik icecek');
+  });
+}

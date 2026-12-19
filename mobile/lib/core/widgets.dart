@@ -1,0 +1,154 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'api.dart';
+
+String errorText(Object error) => switch (error is ApiException ? error.code : '') {
+  'network' => 'Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.',
+  'session_expired' => 'Oturumun sona erdi. Tekrar giriş yap.',
+  'invalid_credentials' => 'E-posta veya şifre hatalı.',
+  'email_taken' => 'Bu e-posta ile bir hesap zaten var.',
+  'invalid_join_code' => 'Katılım kodu geçersiz. Müdüründen yeni kodu iste.',
+  'already_member' => 'Bu şubeye zaten katıldın veya isteğin onay bekliyor.',
+  'no_branch_access' => 'Bu şubeye erişimin yok.',
+  'role_not_allowed' => 'Bu işlem için yetkin yok.',
+  'status_changed' => 'Bu kayıt başkası tarafından değiştirilmiş. Listeyi yenile.',
+  'name_taken' => 'Bu isimde bir kayıt zaten var.',
+  'invalid_phone' => 'Telefon numarası geçersiz. Örnek: 0532 123 45 67',
+  'supplier_not_found' => 'Tedarikçi bulunamadı, silinmiş olabilir.',
+  'product_not_found' => 'Ürün bulunamadı.',
+  'member_not_found' => 'Kişi bulunamadı.',
+  'invalid_input' => 'Bilgileri kontrol edip tekrar dene.',
+  _ => 'Bir sorun oluştu. Tekrar dene.',
+};
+
+void showMessage(BuildContext context, String text) => ScaffoldMessenger.of(context)
+  ..hideCurrentSnackBar()
+  ..showSnackBar(SnackBar(content: Text(text)));
+
+/// Runs [action] and shows its error, if any. True when it succeeded.
+Future<bool> tryRun(BuildContext context, Future<void> Function() action) async {
+  try {
+    await action();
+    return true;
+  } on ApiException catch (e) {
+    if (context.mounted) showMessage(context, errorText(e));
+    return false;
+  }
+}
+
+/// Full-width button that validates the surrounding [Form], blocks double taps and shows errors.
+class SubmitButton extends StatefulWidget {
+  const SubmitButton({super.key, required this.label, required this.onSubmit});
+  final String label;
+  final Future<void> Function() onSubmit;
+
+  @override
+  State<SubmitButton> createState() => _SubmitButtonState();
+}
+
+class _SubmitButtonState extends State<SubmitButton> {
+  var _busy = false;
+
+  Future<void> _submit() async {
+    if (!(Form.maybeOf(context)?.validate() ?? true)) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _busy = true);
+    await tryRun(context, widget.onSubmit);
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => FilledButton(
+    onPressed: _busy ? null : _submit,
+    child: _busy
+        ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+        : Text(widget.label),
+  );
+}
+
+/// Scrollable form page with evenly spaced fields.
+class FormPage extends StatelessWidget {
+  const FormPage({super.key, this.title, this.actions, required this.children});
+  final String? title;
+  final List<Widget>? actions;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: title == null && actions == null ? null : AppBar(title: Text(title ?? ''), actions: actions),
+    body: SafeArea(
+      child: Form(
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [for (final child in children) Padding(padding: const EdgeInsets.only(bottom: 16), child: child)],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Loading, error and pull-to-refresh handling for a list that comes from the server.
+class AsyncList<T> extends StatelessWidget {
+  const AsyncList({super.key, required this.value, required this.onRefresh, required this.builder});
+  final AsyncValue<T> value;
+  final Future<void> Function() onRefresh;
+  final Widget Function(T data) builder;
+
+  @override
+  Widget build(BuildContext context) => value.when(
+    skipLoadingOnReload: true,
+    loading: () => const Center(child: CircularProgressIndicator()),
+    error: (error, _) => ErrorRetry(error: error, onRetry: onRefresh),
+    data: (data) => RefreshIndicator(onRefresh: () => tryRun(context, onRefresh), child: builder(data)),
+  );
+}
+
+class ErrorRetry extends StatelessWidget {
+  const ErrorRetry({super.key, required this.error, required this.onRetry});
+  final Object error;
+  final void Function() onRetry;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 16,
+        children: [
+          Text(errorText(error), textAlign: TextAlign.center),
+          FilledButton.tonal(onPressed: onRetry, child: const Text('Tekrar dene')),
+        ],
+      ),
+    ),
+  );
+}
+
+Future<bool> confirm(
+  BuildContext context, {
+  required String title,
+  required String text,
+  required String action,
+}) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(text),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Vazgeç')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(action)),
+        ],
+      ),
+    ) ??
+    false;
+
+String? notEmpty(String? value) => value == null || value.trim().isEmpty ? 'Bu alan gerekli' : null;
+
+/// For searching: ignores case and Turkish accents, so "sut" and "SÜT" both find "Süt".
+String searchKey(String text) {
+  const from = 'İIıŞşĞğÜüÖöÇç';
+  const to = 'iiissgguuoocc';
+  return text.split('').map((c) => from.contains(c) ? to[from.indexOf(c)] : c.toLowerCase()).join();
+}

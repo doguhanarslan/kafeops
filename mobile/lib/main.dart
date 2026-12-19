@@ -1,0 +1,72 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'core/auth/auth_screens.dart';
+import 'core/auth/onboarding_screens.dart';
+import 'core/config.dart';
+import 'core/home_screen.dart';
+import 'core/session.dart';
+import 'core/widgets.dart';
+
+// Automatic retries are off: errors are shown with a retry button instead.
+void main() => runApp(ProviderScope(retry: (_, _) => null, child: const App()));
+
+class App extends StatelessWidget {
+  const App({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    const buttonSize = Size.fromHeight(52);
+    return MaterialApp(
+      title: appName,
+      locale: const Locale('tr'),
+      supportedLocales: const [Locale('tr')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0F6B5C)),
+        inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
+        filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(minimumSize: const Size(64, 48))),
+        outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(minimumSize: buttonSize)),
+      ),
+      home: const Root(),
+    );
+  }
+}
+
+/// Picks the first screen from the session: login, onboarding, waiting for approval or home.
+class Root extends ConsumerWidget {
+  const Root({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Whatever was open belongs to the previous stage, for example a product form after being removed from the branch.
+    ref.listen(sessionProvider, (previous, next) {
+      if (next.hasValue && _stage(previous?.value) != _stage(next.value)) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      }
+    });
+
+    return ref
+        .watch(sessionProvider)
+        .when(
+          loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
+          error: (error, _) => Scaffold(
+            body: ErrorRetry(error: error, onRetry: () => ref.invalidate(sessionProvider)),
+          ),
+          data: (session) => switch (_stage(session)) {
+            _Stage.loggedOut => const LoginScreen(),
+            _Stage.noBranch => const OnboardingScreen(),
+            _Stage.pending => PendingScreen(membership: session!.memberships.first),
+            _Stage.active => HomeScreen(membership: session!.active!),
+          },
+        );
+  }
+
+  static _Stage _stage(Session? session) {
+    if (session == null) return _Stage.loggedOut;
+    if (session.active != null) return _Stage.active;
+    return session.memberships.isEmpty ? _Stage.noBranch : _Stage.pending;
+  }
+}
+
+enum _Stage { loggedOut, noBranch, pending, active }
