@@ -1,0 +1,34 @@
+# Free test server on render.com. The free database is deleted about 30 days after it was created.
+databases:
+  - name: branchops-db
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "17"
+    ipAllowList: [] # Only reachable from inside Render.
+
+services:
+  - type: web
+    name: branchops-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: MigrateOnStart
+        value: "true"
+      - key: Jwt__Key
+        generateValue: true
+      - key: FIREBASE_KEY
+        sync: false # Asked for when the service is created.
+      - key: DB_HOST
+        fromDatabase: { name: branchops-db, property: host }
+      - key: DB_PORT
+        fromDatabase: { name: branchops-db, property: port }
+      - key: DB_NAME
+        fromDatabase: { name: branchops-db, property: database }
+      - key: DB_USER
+        fromDatabase: { name: branchops-db, property: user }
+      - key: DB_PASSWORD
+        fromDatabase: { name: branchops-db, property: password }

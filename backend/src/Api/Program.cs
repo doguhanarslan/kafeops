@@ -6,6 +6,7 @@ using Api.Shortages;
 using Api.Tenancy;
 using Core;
 using Core.Data;
+using Microsoft.EntityFrameworkCore;
 using Modules.Attendance;
 using Modules.Shortage;
 
@@ -22,6 +23,13 @@ builder.Services.AddPush(builder.Configuration);
 builder.Services.AddValidation();
 
 var app = builder.Build();
+
+// For a server with a single instance; locally migrations are applied by hand.
+if (app.Configuration.GetValue<bool>("MigrateOnStart"))
+{
+    using var scope = app.Services.CreateScope();
+    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+}
 
 app.UseAuthentication();
 app.UseAuthorization();

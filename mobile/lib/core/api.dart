@@ -53,7 +53,8 @@ final apiProvider = Provider((ref) => Api(ref.watch(httpClientProvider), ref.wat
 class Api {
   Api(this._http, this._store);
 
-  static const _timeout = Duration(seconds: 15);
+  /// Long, because the free test server needs about a minute to wake up.
+  static const _timeout = Duration(seconds: 90);
 
   final http.Client _http;
   final TokenStore _store;

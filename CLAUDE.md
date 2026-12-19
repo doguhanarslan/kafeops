@@ -107,5 +107,5 @@ Setup (catalog, suppliers, join codes) is done inside the Flutter app. No web pa
 10. Deploy to a test server; install on pilot devices.
 
 ## TBD (ask before deciding)
-- Hosting provider and region
+- Hosting for the pilot (until then: free test server on Render, Frankfurt, see render.yaml; later Kaan's own Linux server)
 - Email provider for password reset
