@@ -9,11 +9,13 @@ using Modules.Waste;
 
 namespace Api.Waste;
 
+/// <summary>Without a unit the one of the product is used.</summary>
 public sealed record RecordWasteRequest(
     [Required] Guid? ProductId,
     [Range(0.01, 99999)] decimal Quantity,
     [Required, EnumDataType(typeof(WasteReason))] WasteReason? Reason,
-    [MaxLength(300)] string? Note = null);
+    [MaxLength(300)] string? Note = null,
+    [EnumDataType(typeof(Unit))] Unit? Unit = null);
 
 public sealed record WasteResponse(
     Guid Id, Guid ProductId, string ProductName, string Category, Unit Unit, decimal Quantity, WasteReason Reason,
@@ -34,7 +36,9 @@ public static class WasteEndpoints
     private static async Task<IResult> Record(
         RecordWasteRequest request, ClaimsPrincipal principal, AppDbContext db, BranchContext current, CancellationToken ct)
     {
-        if (!await db.Products.AnyAsync(p => p.Id == request.ProductId && p.IsActive, ct))
+        var productUnit = await db.Products.Where(p => p.Id == request.ProductId && p.IsActive)
+            .Select(p => (Unit?)p.Unit).SingleOrDefaultAsync(ct);
+        if (productUnit is null)
             return Results.NotFound(new ApiError("product_not_found"));
 
         db.Add(new WasteEntry
@@ -42,6 +46,7 @@ public static class WasteEndpoints
             BranchId = current.BranchId!.Value,
             ProductId = request.ProductId!.Value,
             Quantity = request.Quantity,
+            Unit = request.Unit ?? productUnit.Value,
             Reason = request.Reason!.Value,
             Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim(),
             RecordedById = principal.GetUserId(),
@@ -65,7 +70,7 @@ public static class WasteEndpoints
             join u in db.Users on w.RecordedById equals u.Id
             orderby w.RecordedAt descending
             select new WasteResponse(
-                w.Id, p.Id, p.Name, p.Category, p.Unit, w.Quantity, w.Reason, w.Note, u.FullName, w.RecordedAt))
+                w.Id, p.Id, p.Name, p.Category, w.Unit, w.Quantity, w.Reason, w.Note, u.FullName, w.RecordedAt))
             .ToListAsync(ct));
     }
 

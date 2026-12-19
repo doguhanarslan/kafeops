@@ -59,6 +59,9 @@ public class ShortageNotifications(AppDbContext db, BranchContext branch, PushNo
         Unit.Pack => "paket",
         Unit.Kilogram => "kg",
         Unit.Liter => "L",
+        Unit.Case => "koli",
+        Unit.Gram => "g",
+        Unit.Milliliter => "ml",
         _ => throw new ArgumentOutOfRangeException(nameof(unit)),
     };
 }

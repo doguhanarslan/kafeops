@@ -397,6 +397,14 @@ void main() {
       }
     });
 
+    testWidgets('adds up each unit of a product separately', (tester) async {
+      entries = [
+        for (final unit in ['Pack', 'Piece', 'Case', 'Pack']) entry(unit, 'Bardak', 'Sarf', unit, 2, 'Broken'),
+      ];
+      await openScreen(tester, 'Owner');
+      expect(find.text('2 adet · 4 paket · 2 koli'), findsNWidgets(2)); // The total and the product.
+    });
+
     testWidgets('is searched and filtered by category and reason', (tester) async {
       await openScreen(tester, 'Owner');
 
@@ -460,6 +468,7 @@ void main() {
       expect(find.text('Nedenini seç.'), findsOneWidget);
       expect(requests.where((r) => r.method == 'POST'), isEmpty);
 
+      await tester.tap(find.text('koli'));
       await tester.tap(find.text('Tarihi geçti'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Kaydet'));
@@ -469,10 +478,11 @@ void main() {
       expect(jsonDecode(requests.singleWhere((r) => r.method == 'POST').body), {
         'productId': 'p1',
         'quantity': 2.0,
+        'unit': 'Case',
         'reason': 'Expired',
         'note': '',
       });
-      expect(find.text('Zayi kaydedildi: Süt, 2 L'), findsOneWidget);
+      expect(find.text('Zayi kaydedildi: Süt, 2 koli'), findsOneWidget);
     });
   });
 

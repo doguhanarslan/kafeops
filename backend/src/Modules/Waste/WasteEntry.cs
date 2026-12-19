@@ -17,6 +17,8 @@ public class WasteEntry : IBranchScoped
     public required Guid BranchId { get; init; }
     public required Guid ProductId { get; init; }
     public required decimal Quantity { get; init; }
+    /// <summary>Picked for each entry: a product ordered by the pack can be wasted by the piece.</summary>
+    public required Unit Unit { get; init; }
     public required WasteReason Reason { get; init; }
     public string? Note { get; init; }
     public required Guid RecordedById { get; init; }
@@ -29,6 +31,7 @@ internal class WasteEntryConfiguration : IEntityTypeConfiguration<WasteEntry>
     {
         builder.ToTable("WasteEntries");
         builder.Property(w => w.Quantity).HasPrecision(10, 2);
+        builder.Property(w => w.Unit).HasConversion<string>().HasMaxLength(20);
         builder.Property(w => w.Reason).HasConversion<string>().HasMaxLength(20);
         builder.Property(w => w.Note).HasMaxLength(300);
         builder.HasIndex(w => new { w.BranchId, w.RecordedAt });

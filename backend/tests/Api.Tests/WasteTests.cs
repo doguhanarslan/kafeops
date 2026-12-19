@@ -40,6 +40,19 @@ public class WasteTests(TestApp app) : IClassFixture<TestApp>
     }
 
     [Fact]
+    public async Task Unit_can_differ_from_the_product_and_defaults_to_it()
+    {
+        var team = await app.NewTeamAsync();
+        foreach (var unit in new[] { "Piece", "Case", "Milliliter", null })
+            (await team.Staff.PostAsJsonAsync("/waste", new { productId = team.Cups, quantity = 3, reason = "Broken", unit }))
+                .EnsureSuccessStatusCode();
+
+        Assert.Equal([Unit.Pack, Unit.Milliliter, Unit.Case, Unit.Piece], (await ListAsync(team.Owner)).Select(e => e.Unit));
+        Assert.Equal(HttpStatusCode.BadRequest, (await team.Staff.PostAsJsonAsync("/waste",
+            new { productId = team.Cups, quantity = 3, reason = "Broken", unit = "Nonsense" })).StatusCode);
+    }
+
+    [Fact]
     public async Task Days_are_counted_in_turkish_time()
     {
         var team = await app.NewTeamAsync();
@@ -57,6 +70,7 @@ public class WasteTests(TestApp app) : IClassFixture<TestApp>
                     BranchId = team.BranchId,
                     ProductId = team.Milk,
                     Quantity = i + 1,
+                    Unit = Unit.Liter,
                     Reason = WasteReason.Spoiled,
                     RecordedById = userId,
                     RecordedAt = times[i],

@@ -42,3 +42,18 @@ class QuantityField extends StatelessWidget {
     ],
   );
 }
+
+class UnitChips extends StatelessWidget {
+  const UnitChips({super.key, required this.selected, required this.onSelected});
+  final Unit selected;
+  final ValueChanged<Unit> onSelected;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 8,
+    children: [
+      for (final unit in Unit.values)
+        ChoiceChip(label: Text(unit.label), selected: unit == selected, onSelected: (_) => onSelected(unit)),
+    ],
+  );
+}

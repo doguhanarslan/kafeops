@@ -24,8 +24,11 @@ enum EmploymentType {
 enum Unit {
   piece('Piece', 'adet'),
   pack('Pack', 'paket'),
+  box('Case', 'koli'),
   kilogram('Kilogram', 'kg'),
-  liter('Liter', 'L');
+  gram('Gram', 'g'),
+  liter('Liter', 'L'),
+  milliliter('Milliliter', 'ml');
 
   const Unit(this.api, this.label);
   final String api;

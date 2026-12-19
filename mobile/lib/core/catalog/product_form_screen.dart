@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../models.dart';
+import '../quantity_field.dart';
 import '../widgets.dart';
 import 'catalog.dart';
 import 'supplier_picker.dart';
@@ -80,12 +81,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
           ),
         ),
         const Text('Birim'),
-        SegmentedButton<Unit>(
-          showSelectedIcon: false,
-          segments: [for (final unit in Unit.values) ButtonSegment(value: unit, label: Text(unit.label))],
-          selected: {_unit},
-          onSelectionChanged: (selected) => setState(() => _unit = selected.single),
-        ),
+        UnitChips(selected: _unit, onSelected: (unit) => setState(() => _unit = unit)),
         InkWell(
           onTap: _pickSupplier,
           child: InputDecorator(

@@ -48,7 +48,7 @@ Each module: own folder, own EF configuration, registers itself via `AddXModule(
 - Multi-tenancy: every branch-scoped table has `BranchId`; EF global query filter from the authenticated membership. Never query without it.
   - Active branch: the app sends `X-Branch-Id`; the server validates it against the user's active membership on every request (DB check).
 - Catalog, suppliers and join codes are managed by Owner and Manager.
-- Product: name, category, unit (L, kg, adet, paket), active flag. Branch-level catalog, seeded from a template ("standard coffee shop").
+- Product: name, category, unit (adet, paket, koli, kg, g, L, ml), active flag. Branch-level catalog, seeded from a template ("standard coffee shop").
 - Supplier: name, type (HQ | External), WhatsApp phone (optional).
 - Product source is per product: Product.DefaultSupplierId. (Some items come from HQ, some from local suppliers.)
 
@@ -89,6 +89,7 @@ Simple record of who worked on a day. Not a schedule, no hours, not a basis for 
 
 ## Module 2: Waste (Zayi)
 - Staff and Manager record product, quantity, reason and an optional note. No approval. Always dated now.
+- The unit is picked per entry and starts with the one of the product. Units are never converted; each is added up separately.
 - Reasons: Expired, Spoiled, Broken, Mistake, Unsold, Other.
 - Report per day, week and month (Turkish time) for Manager and Owner: totals per unit and per product, search, filters by category and reason.
 - Only the Manager can delete an entry made by mistake; there is no editing.

@@ -387,6 +387,11 @@ namespace Api.Migrations
                     b.Property<Guid>("RecordedById")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ProductId");

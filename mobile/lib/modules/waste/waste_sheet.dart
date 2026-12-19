@@ -28,6 +28,9 @@ class _WasteSheet extends ConsumerStatefulWidget {
 class _WasteSheetState extends ConsumerState<_WasteSheet> {
   final _quantity = TextEditingController(text: '1');
   final _note = TextEditingController();
+
+  /// Starts with the usual one; a product counted in packs can still be wasted by the piece.
+  late var _unit = widget.product.unit;
   WasteReason? _reason;
   var _busy = false;
 
@@ -57,11 +60,12 @@ class _WasteSheetState extends ConsumerState<_WasteSheet> {
       await ref.read(apiProvider).post('/waste', {
         'productId': product.id,
         'quantity': quantity,
+        'unit': _unit.api,
         'reason': reason.api,
         'note': _note.text.trim(),
       });
       if (mounted) {
-        Navigator.pop(context, 'Zayi kaydedildi: ${product.name}, ${formatQuantity(quantity)} ${product.unit.label}');
+        Navigator.pop(context, 'Zayi kaydedildi: ${product.name}, ${formatQuantity(quantity)} ${_unit.label}');
       }
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -88,7 +92,8 @@ class _WasteSheetState extends ConsumerState<_WasteSheet> {
               Expanded(child: Text(widget.product.name, style: theme.textTheme.headlineSmall)),
             ],
           ),
-          QuantityField(label: 'Ne kadar?', controller: _quantity, unit: widget.product.unit),
+          QuantityField(label: 'Ne kadar?', controller: _quantity, unit: _unit),
+          UnitChips(selected: _unit, onSelected: (unit) => setState(() => _unit = unit)),
           Text('Neden?', style: theme.textTheme.titleSmall),
           Wrap(
             spacing: 8,

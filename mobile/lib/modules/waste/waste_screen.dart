@@ -171,10 +171,16 @@ class _ProductCard extends StatelessWidget {
         shape: const Border(),
         leading: CategoryIcon(product.category),
         title: Text(product.productName, style: const TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: Text('${entries.length} kayıt · ${reasons.join(', ')}'),
-        trailing: Text(
-          totalAmount(entries),
-          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: theme.colorScheme.error),
+        // Not at the end of the row: with several units the total can be long.
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              totalAmount(entries),
+              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: theme.colorScheme.error),
+            ),
+            Text('${entries.length} kayıt · ${reasons.join(', ')}'),
+          ],
         ),
         children: [
           for (final entry in entries)

@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Core.Catalog;
 
 [JsonConverter(typeof(JsonStringEnumConverter<Unit>))]
-public enum Unit { Piece, Pack, Kilogram, Liter }
+public enum Unit { Piece, Pack, Kilogram, Liter, Case, Gram, Milliliter }
 
 /// <summary>Never deleted, only deactivated, so that past reports keep their product.</summary>
 public class Product : IBranchScoped
