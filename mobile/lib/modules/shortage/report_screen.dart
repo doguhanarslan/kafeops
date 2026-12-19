@@ -38,7 +38,9 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
   }
 
   Future<void> _refresh() {
-    ref.invalidate(productsProvider);
+    ref
+      ..invalidate(productsProvider)
+      ..invalidate(openReportsProvider);
     return ref.refresh(reportBoardProvider.future);
   }
 
@@ -47,7 +49,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
     FocusManager.instance.primaryFocus?.unfocus();
     final message = await showReportSheet(context, product, open);
     if (message == null || !mounted) return;
-    ref.invalidate(reportBoardProvider);
+    ref.invalidate(openReportsProvider); // The board follows.
     setState(() {
       _search.clear();
       _filter = null;

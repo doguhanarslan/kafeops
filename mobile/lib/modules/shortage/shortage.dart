@@ -35,15 +35,23 @@ enum ShortageStatus {
 
 class ShortageReport {
   ShortageReport.fromJson(Map<String, dynamic> json)
-    : productId = json['productId'] as String,
+    : id = json['id'] as String,
+      productId = json['productId'] as String,
       productName = json['productName'] as String,
+      unit = Unit.parse(json['unit'] as String),
+      requestedQty = (json['requestedQty'] as num).toDouble(),
+      note = json['note'] as String?,
       level = ShortageLevel.parse(json['level'] as String),
       status = ShortageStatus.parse(json['status'] as String),
       reportedBy = json['reportedBy'] as String,
       reportedAt = DateTime.parse(json['reportedAt'] as String).toLocal();
 
+  final String id;
   final String productId;
   final String productName;
+  final Unit unit;
+  final double requestedQty;
+  final String? note;
   final ShortageLevel level;
   final ShortageStatus status;
   final String reportedBy;
@@ -58,6 +66,11 @@ class ShortageReport {
     return '$reportedBy, $day ${two(reportedAt.hour)}:${two(reportedAt.minute)}';
   }
 }
+
+/// Everything not yet received or rejected.
+final openReportsProvider = FutureProvider.autoDispose(
+  (ref) async => parseList(await ref.watch(apiProvider).get('/shortages'), ShortageReport.fromJson),
+);
 
 /// What the report screen shows.
 typedef ReportBoard = ({
@@ -75,7 +88,7 @@ final reportBoardProvider = FutureProvider.autoDispose<ReportBoard>((ref) async 
   // Not a record's .wait, which would hide the ApiException inside another error.
   final [all, reports, frequentIds] = await Future.wait<dynamic>([
     ref.watch(productsProvider.future),
-    api.get('/shortages'),
+    ref.watch(openReportsProvider.future),
     api.get('/shortages/frequent'),
   ]);
   final products = {
@@ -85,6 +98,6 @@ final reportBoardProvider = FutureProvider.autoDispose<ReportBoard>((ref) async 
   return (
     products: products.values.toList(),
     frequent: [for (final id in frequentIds as List) ?products[id]],
-    open: {for (final report in parseList(reports, ShortageReport.fromJson)) report.productId: report},
+    open: {for (final report in reports as List<ShortageReport>) report.productId: report},
   );
 });

@@ -8,6 +8,7 @@ import 'core/staff/join_code_screen.dart';
 import 'core/staff/staff_screen.dart';
 import 'core/widgets.dart';
 import 'modules/attendance/attendance_screen.dart';
+import 'modules/shortage/approvals_screen.dart';
 import 'modules/shortage/report_screen.dart';
 
 /// Outside core because it brings core and the modules together.
@@ -25,7 +26,12 @@ class HomeScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
-          if (role == Role.manager) ...[const _ReportCard(), const SizedBox(height: 12)],
+          if (role == Role.manager) ...const [
+            _ReportCard(),
+            SizedBox(height: 12),
+            ApprovalsCard(),
+            SizedBox(height: 12),
+          ],
           GridView(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),

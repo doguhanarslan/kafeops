@@ -18,6 +18,7 @@ String errorText(Object error) => switch (error is ApiException ? error.code : '
   'supplier_not_found' => 'Tedarikçi bulunamadı, silinmiş olabilir.',
   'product_not_found' => 'Ürün bulunamadı.',
   'already_reported' => 'Bu ürün zaten bildirildi.',
+  'report_not_found' => 'Bildirim bulunamadı.',
   'member_not_found' => 'Kişi bulunamadı.',
   'future_date' => 'Gelecek bir gün işaretlenemez.',
   'invalid_input' => 'Bilgileri kontrol edip tekrar dene.',

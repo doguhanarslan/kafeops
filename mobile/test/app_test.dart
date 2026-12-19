@@ -263,8 +263,12 @@ void main() {
     late List<Map<String, dynamic>> open;
 
     Map<String, dynamic> report(String level, [String status = 'Reported']) => {
+      'id': 'r1',
       'productId': 'p1',
       'productName': 'Süt',
+      'unit': 'Liter',
+      'requestedQty': 1,
+      'note': null,
       'level': level,
       'status': status,
       'reportedBy': 'Ali Barista',
@@ -372,6 +376,103 @@ void main() {
 
       expect(find.textContaining('Sunucuya ulaşılamadı'), findsOneWidget);
       expect(find.widgetWithText(TextField, '2'), findsOneWidget);
+    });
+  });
+
+  group('approving reports', () {
+    late List<Map<String, dynamic>> open;
+
+    Map<String, dynamic> report(String id, String name, String level, {String status = 'Reported', String? note}) => {
+      'id': id,
+      'productId': 'p$id',
+      'productName': name,
+      'unit': 'Liter',
+      'requestedQty': 2.5,
+      'note': note,
+      'level': level,
+      'status': status,
+      'reportedBy': 'Ali Barista',
+      'reportedAt': '2026-01-05T09:30:00Z',
+    };
+
+    setUp(() {
+      open = [
+        report('r1', 'Soda', 'Low'),
+        report('r2', 'Süt', 'Out', note: 'Akşama yetmez'),
+        report('r3', 'Peçete', 'Low', status: 'Approved'),
+      ];
+      routes['GET /memberships'] = (_) => json([membership('Manager', 'Active')]);
+      routes['GET /shortages'] = (_) => json(open);
+    });
+
+    Future<void> openScreen(WidgetTester tester) async {
+      await start(tester);
+      expect(find.text('2 bildirim · 1 ürün bitti'), findsOneWidget);
+      await tester.tap(find.text('Onay bekleyenler'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('puts finished products first and approves a changed quantity', (tester) async {
+      routes['POST /shortages/r2/approve'] = (_) {
+        open.removeAt(1);
+        return http.Response('', 204);
+      };
+      await openScreen(tester);
+      expect(find.text('Peçete'), findsNothing); // Approved already.
+      expect(find.text('Not: Akşama yetmez'), findsOneWidget);
+      expect(tester.getTopLeft(find.text('Süt')).dy, lessThan(tester.getTopLeft(find.text('Soda')).dy));
+
+      await tester.tap(find.byTooltip('Artır').first);
+      await tester.tap(find.text('Onayla').first);
+      await tester.pumpAndSettle();
+
+      expect(jsonDecode(requests.singleWhere((r) => r.method == 'POST').body), {'quantity': 3.5});
+      expect(find.text('Süt onaylandı: 3,5 L'), findsOneWidget);
+      expect(find.text('Süt'), findsNothing);
+      await tester.tap(find.byTooltip('Geri'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 bildirim'), findsOneWidget);
+    });
+
+    testWidgets('rejects only after a confirmation', (tester) async {
+      routes['POST /shortages/r2/reject'] = (_) {
+        open.removeAt(1);
+        return http.Response('', 204);
+      };
+      await openScreen(tester);
+
+      await tester.tap(find.text('Reddet').first);
+      await tester.pumpAndSettle();
+      expect(requests.where((r) => r.method == 'POST'), isEmpty);
+      await tester.tap(find.widgetWithText(FilledButton, 'Reddet'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Süt reddedildi.'), findsOneWidget);
+      expect(find.text('Süt'), findsNothing);
+    });
+
+    testWidgets('reloads when another manager was faster', (tester) async {
+      await openScreen(tester);
+      routes['POST /shortages/r2/approve'] = (_) {
+        open.removeAt(1);
+        return json({'code': 'status_changed'}, 409);
+      };
+
+      await tester.tap(find.text('Onayla').first);
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('başkası tarafından değiştirilmiş'), findsOneWidget);
+      expect(find.text('Süt'), findsNothing);
+    });
+
+    testWidgets('does not send an invalid quantity', (tester) async {
+      await openScreen(tester);
+      await tester.enterText(find.byType(TextField).first, '0');
+      await tester.tap(find.text('Onayla').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Geçerli bir miktar yaz.'), findsOneWidget);
+      expect(requests.where((r) => r.method == 'POST'), isEmpty);
     });
   });
 

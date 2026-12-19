@@ -5,6 +5,7 @@ import '../../core/api.dart';
 import '../../core/catalog/category_style.dart';
 import '../../core/models.dart';
 import '../../core/widgets.dart';
+import 'quantity_field.dart';
 import 'shortage.dart';
 
 /// Returns the message to show afterwards, or null when nothing was sent.
@@ -42,18 +43,9 @@ class _ReportSheetState extends ConsumerState<_ReportSheet> {
     super.dispose();
   }
 
-  double? get _quantityValue => double.tryParse(_quantity.text.trim().replaceAll(',', '.'));
-
-  void _step(int change) {
-    final value = (_quantityValue ?? 0) + change;
-    if (value <= 0 || value > 99999) return;
-    final text = value == value.roundToDouble() ? value.toStringAsFixed(0) : value.toString().replaceAll('.', ',');
-    setState(() => _quantity.text = text);
-  }
-
   Future<void> _send(ShortageLevel level) async {
-    final quantity = _quantityValue;
-    if (quantity == null || quantity < 0.01 || quantity > 99999) {
+    final quantity = parseQuantity(_quantity.text);
+    if (quantity == null) {
       setState(() => _error = 'Geçerli bir miktar yaz.');
       return;
     }
@@ -131,23 +123,7 @@ class _ReportSheetState extends ConsumerState<_ReportSheet> {
             if (open.level == ShortageLevel.low)
               levelButton(ShortageLevel.out, 'Tamamen bitti', colors.error, colors.onError),
           ] else ...[
-            Row(
-              spacing: 12,
-              children: [
-                const Expanded(child: Text('İstenen miktar')),
-                IconButton.filledTonal(tooltip: 'Azalt', onPressed: () => _step(-1), icon: const Icon(Icons.remove)),
-                SizedBox(
-                  width: 72,
-                  child: TextField(
-                    controller: _quantity,
-                    textAlign: TextAlign.center,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  ),
-                ),
-                IconButton.filledTonal(tooltip: 'Artır', onPressed: () => _step(1), icon: const Icon(Icons.add)),
-                Text(widget.product.unit.label),
-              ],
-            ),
+            QuantityField(label: 'İstenen miktar', controller: _quantity, unit: widget.product.unit),
             TextField(
               controller: _note,
               decoration: const InputDecoration(labelText: 'Not (isteğe bağlı)'),
