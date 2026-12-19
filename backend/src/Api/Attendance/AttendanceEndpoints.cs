@@ -10,13 +10,18 @@ namespace Api.Attendance;
 public sealed record AttendanceResponse(
     Guid MembershipId, string FullName, Role Role, EmploymentType EmploymentType, bool Worked);
 
+public sealed record AttendancePeriodResponse(
+    Guid MembershipId, string FullName, Role Role, EmploymentType EmploymentType, List<DateOnly> Days);
+
 /// <summary>Who worked on a day. A record of the past, not a schedule: future days are refused.</summary>
 public static class AttendanceEndpoints
 {
+    private const int MaxPeriodDays = 31;
     private static readonly TimeZoneInfo LocalTime = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
 
     public static void MapAttendanceEndpoints(this IEndpointRouteBuilder app)
     {
+        app.MapGet("/attendance", Period).RequireBranch(Role.Manager, Role.Owner);
         app.MapGet("/attendance/{date}", List).RequireBranch(Role.Manager, Role.Owner);
         app.MapPut("/attendance/{date}/{membershipId:guid}", Mark).RequireBranch(Role.Manager);
         app.MapDelete("/attendance/{date}/{membershipId:guid}", Unmark).RequireBranch(Role.Manager);
@@ -31,6 +36,26 @@ public static class AttendanceEndpoints
             where worked || (m.Status == MembershipStatus.Active && m.Role != Role.Owner)
             orderby u.FullName
             select new AttendanceResponse(m.Id, u.FullName, m.Role, m.EmploymentType, worked)).ToListAsync(ct));
+
+    /// <summary>The days each person worked from one date to another, both included. At most a month.</summary>
+    private static async Task<IResult> Period(DateOnly from, DateOnly to, AppDbContext db, CancellationToken ct)
+    {
+        if (to < from || to.DayNumber - from.DayNumber >= MaxPeriodDays)
+            return Results.BadRequest(new ApiError("invalid_period"));
+
+        var days = (await db.Set<WorkedDay>().AsNoTracking()
+                .Where(d => d.Date >= from && d.Date <= to).OrderBy(d => d.Date).ToListAsync(ct))
+            .ToLookup(d => d.MembershipId, d => d.Date);
+        var workedIds = days.Select(g => g.Key).ToList();
+        var people = await (
+            from m in db.Memberships
+            join u in db.Users on m.UserId equals u.Id
+            where workedIds.Contains(m.Id) || (m.Status == MembershipStatus.Active && m.Role != Role.Owner)
+            orderby u.FullName
+            select new { m.Id, u.FullName, m.Role, m.EmploymentType }).ToListAsync(ct);
+        return Results.Ok(people.Select(p =>
+            new AttendancePeriodResponse(p.Id, p.FullName, p.Role, p.EmploymentType, days[p.Id].ToList())));
+    }
 
     private static async Task<IResult> Mark(
         DateOnly date, Guid membershipId, AppDbContext db, BranchContext current, CancellationToken ct)

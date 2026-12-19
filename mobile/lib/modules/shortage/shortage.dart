@@ -40,6 +40,8 @@ class ShortageReport {
       productName = json['productName'] as String,
       unit = Unit.parse(json['unit'] as String),
       requestedQty = (json['requestedQty'] as num).toDouble(),
+      approvedQty = (json['approvedQty'] as num?)?.toDouble(),
+      orderedAt = json['orderedAt'] == null ? null : DateTime.parse(json['orderedAt'] as String).toLocal(),
       note = json['note'] as String?,
       level = ShortageLevel.parse(json['level'] as String),
       status = ShortageStatus.parse(json['status'] as String),
@@ -51,6 +53,8 @@ class ShortageReport {
   final String productName;
   final Unit unit;
   final double requestedQty;
+  final double? approvedQty;
+  final DateTime? orderedAt;
   final String? note;
   final ShortageLevel level;
   final ShortageStatus status;
@@ -58,13 +62,14 @@ class ShortageReport {
   final DateTime reportedAt;
 
   /// For example "Ali Barista, bugün 14:05".
-  String get whoAndWhen {
-    String two(int n) => n.toString().padLeft(2, '0');
-    final now = DateTime.now();
-    final isToday = DateUtils.isSameDay(now, reportedAt);
-    final day = isToday ? 'bugün' : '${two(reportedAt.day)}.${two(reportedAt.month)}';
-    return '$reportedBy, $day ${two(reportedAt.hour)}:${two(reportedAt.minute)}';
-  }
+  String get whoAndWhen => '$reportedBy, ${dayAndTime(reportedAt)}';
+}
+
+/// For example "bugün 14:05" or "18.12 09:30".
+String dayAndTime(DateTime time) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  final day = DateUtils.isSameDay(DateTime.now(), time) ? 'bugün' : '${two(time.day)}.${two(time.month)}';
+  return '$day ${two(time.hour)}:${two(time.minute)}';
 }
 
 /// Everything not yet received or rejected.

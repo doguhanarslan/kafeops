@@ -52,6 +52,25 @@ public class AttendanceTests(TestApp app) : IClassFixture<TestApp>
     }
 
     [Fact]
+    public async Task Period_lists_the_days_each_person_worked()
+    {
+        var team = await app.NewTeamAsync();
+        var id = await StaffIdAsync(team);
+        foreach (var date in new[] { "2026-02-28", "2026-03-31", "2026-03-01", "2026-04-01" })
+            await MarkAsync(team.Manager, id, date);
+
+        var people = await (await team.Owner.GetAsync("/attendance?from=2026-03-01&to=2026-03-31"))
+            .ReadAsync<List<AttendancePeriodResponse>>();
+
+        Assert.Equal(2, people.Count);
+        Assert.Equal([new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31)], people.Single(p => p.MembershipId == id).Days);
+        Assert.Empty(people.Single(p => p.MembershipId != id).Days);
+        Assert.Equal(HttpStatusCode.Forbidden, (await team.Staff.GetAsync("/attendance?from=2026-03-01&to=2026-03-31")).StatusCode);
+        foreach (var period in new[] { "from=2026-03-01&to=2026-04-01", "from=2026-03-02&to=2026-03-01" })
+            Assert.Equal(HttpStatusCode.BadRequest, (await team.Owner.GetAsync($"/attendance?{period}")).StatusCode);
+    }
+
+    [Fact]
     public async Task Only_the_branch_manager_can_mark_and_never_in_the_future()
     {
         var team = await app.NewTeamAsync();

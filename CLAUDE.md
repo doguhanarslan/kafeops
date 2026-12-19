@@ -81,6 +81,7 @@ Stock quantities, auto order suggestions, prices/costs, supplier or HQ integrati
 ## Module: Attendance (Çalışan listesi)
 Simple record of who worked on a day. Not a schedule, no hours, not a basis for pay.
 - Manager marks people for today or a past day; future days are refused. Owner reads.
+- Shown per day, week (from Monday) and month, with the number of days each person worked.
 - Members are tagged FullTime or PartTime (on Membership), set by whoever approves that role.
 - People who left stay visible on the days they worked.
 

@@ -5,6 +5,7 @@ import '../../core/api.dart';
 import '../../core/widgets.dart';
 import 'quantity_field.dart';
 import 'shortage.dart';
+import 'status_card.dart';
 
 /// Reports waiting for the manager: products that ran out first, then the longest waiting.
 final pendingReportsProvider = Provider.autoDispose<AsyncValue<List<ShortageReport>>>(
@@ -194,28 +195,20 @@ class _ApprovalsCardState extends ConsumerState<ApprovalsCard> {
     final pending = ref.watch(pendingReportsProvider).value;
     final outCount = pending?.where((r) => r.level == ShortageLevel.out).length ?? 0;
     final waiting = pending != null && pending.isNotEmpty;
-    final colors = Theme.of(context).colorScheme;
 
-    return Card(
-      color: waiting ? ShortageLevel.low.background : null,
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        leading: IconCircle(
-          icon: waiting ? Icons.pending_actions : Icons.task_alt,
-          color: waiting ? ShortageLevel.low.foreground : colors.primary,
-        ),
-        title: const Text('Onay bekleyenler', style: TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: Text(switch (pending) {
-          null => 'Eksik ürün bildirimleri',
-          [] => 'Bekleyen bildirim yok',
-          _ => '${pending.length} bildirim${outCount == 0 ? '' : ' · $outCount ürün bitti'}',
-        }),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () {
-          ref.invalidate(openReportsProvider);
-          Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ApprovalsScreen()));
-        },
-      ),
+    return StatusCard(
+      icon: waiting ? Icons.pending_actions : Icons.task_alt,
+      title: 'Onay bekleyenler',
+      text: switch (pending) {
+        null => 'Eksik ürün bildirimleri',
+        [] => 'Bekleyen bildirim yok',
+        _ => '${pending.length} bildirim${outCount == 0 ? '' : ' · $outCount ürün bitti'}',
+      },
+      waiting: waiting,
+      onTap: () {
+        ref.invalidate(openReportsProvider);
+        Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ApprovalsScreen()));
+      },
     );
   }
 }

@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:branchops/core/api.dart';
 import 'package:branchops/core/widgets.dart';
 import 'package:branchops/main.dart';
+import 'package:branchops/modules/attendance/attendance.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -140,6 +142,8 @@ void main() {
     await start(tester);
 
     removed = true;
+    await tester.ensureVisible(find.text('Tedarikçiler'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Tedarikçiler'));
     await tester.pumpAndSettle();
 
@@ -248,15 +252,138 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 kişi çalıştı'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Önceki gün'));
+    await tester.tap(find.byTooltip('Önceki'));
     await tester.pumpAndSettle();
     expect(find.text('1 kişi çalıştı'), findsNothing);
 
-    await tester.tap(find.byTooltip('Sonraki gün'));
+    await tester.tap(find.byTooltip('Sonraki'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ali Barista'));
     await tester.pumpAndSettle();
     expect(worked, isEmpty);
+  });
+
+  testWidgets('a week and a month show the days each person worked', (tester) async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    String day(DateTime d) => d.toIso8601String().substring(0, 10);
+    Map<String, dynamic> person(Map<String, dynamic> extra) => {
+      'membershipId': 'm1',
+      'fullName': 'Ali Barista',
+      'role': 'Staff',
+      'employmentType': 'PartTime',
+      ...extra,
+    };
+    routes['GET /memberships'] = (_) => json([membership('Owner', 'Active')]);
+    routes['GET /attendance/${day(today)}'] = (_) => json([
+      person({'worked': true}),
+    ]);
+    routes['GET /attendance'] = (_) => json([
+      person({
+        'days': [day(today)],
+      }),
+    ]);
+    await start(tester);
+    await tester.tap(find.text('Kim çalıştı?'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Haftalık'));
+    await tester.pumpAndSettle();
+    final monday = DateUtils.addDaysToDate(today, 1 - today.weekday);
+    expect(requests.last.url.queryParameters, {'from': day(monday), 'to': day(DateUtils.addDaysToDate(monday, 6))});
+    expect(find.text('1 gün'), findsOneWidget);
+    expect(find.text('Pzt'), findsOneWidget);
+
+    await tester.tap(find.text('Aylık'));
+    await tester.pumpAndSettle();
+    expect(requests.last.url.queryParameters, {
+      'from': day(DateTime(today.year, today.month)),
+      'to': day(DateTime(today.year, today.month + 1, 0)),
+    });
+    expect(find.text('Pzt'), findsNothing); // Opens per person.
+    await tester.tap(find.text('Ali Barista'));
+    await tester.pumpAndSettle();
+    expect(find.text('28'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('${today.day}'));
+    await tester.tap(find.text('${today.day}'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 kişi çalıştı'), findsOneWidget); // Back to the day view.
+  });
+
+  testWidgets('weeks and months are whole calendar periods', (tester) async {
+    final week = Span.week.periodOf(DateTime(2026, 12, 31));
+    expect((week.first, week.last), (DateTime(2026, 12, 28), DateTime(2027, 1, 3)));
+    final month = Span.month.periodOf(DateTime(2028, 2, 10));
+    expect((month.first, month.last), (DateTime(2028, 2), DateTime(2028, 2, 29)));
+  });
+
+  testWidgets('orders are copied, marked as ordered and received', (tester) async {
+    var status = 'Approved';
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
+      return null;
+    });
+    routes['GET /memberships'] = (_) => json([membership('Manager', 'Active')]);
+    routes['GET /shortages'] = (_) => json([
+      if (status != 'Received')
+        {
+          'id': 'r1',
+          'productId': 'p1',
+          'productName': 'Süt',
+          'unit': 'Liter',
+          'requestedQty': 1,
+          'approvedQty': 2.5,
+          'level': 'Out',
+          'status': status,
+          'reportedBy': 'Ali Barista',
+          'reportedAt': '2026-01-05T09:30:00Z',
+          'orderedAt': status == 'Ordered' ? '2026-01-05T10:30:00Z' : null,
+        },
+    ]);
+    routes['GET /shortages/order-list'] = (_) => json([
+      if (status == 'Approved')
+        {
+          'supplierId': 's1',
+          'supplierName': 'Sütçü',
+          'supplierType': 'External',
+          'whatsAppPhone': null,
+          'items': [
+            {'reportId': 'r1', 'productName': 'Süt', 'unit': 'Liter', 'quantity': 2.5, 'level': 'Out'},
+          ],
+        },
+    ]);
+    routes['POST /shortages/mark-ordered'] = (_) {
+      status = 'Ordered';
+      return json({'count': 1});
+    };
+    routes['POST /shortages/r1/receive'] = (_) {
+      status = 'Received';
+      return http.Response('', 204);
+    };
+    await start(tester);
+    expect(find.text('1 ürün verilecek'), findsOneWidget);
+    await tester.tap(find.text('Siparişler'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Kopyala'));
+    await tester.pumpAndSettle();
+    expect(copied, 'Merhaba, Antares siparişi:\n- Süt: 2,5 L');
+
+    await tester.tap(find.text('Sipariş verildi'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Evet, verildi'));
+    await tester.pumpAndSettle();
+    expect(jsonDecode(requests.singleWhere((r) => r.method == 'POST').body), {
+      'ids': ['r1'],
+    });
+    expect(find.textContaining('Verilecek sipariş yok'), findsOneWidget);
+
+    await tester.tap(find.text('Yolda'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Teslim alındı'));
+    await tester.pumpAndSettle();
+    expect(find.text('Teslim beklenen ürün yok.'), findsOneWidget);
   });
 
   group('reporting a shortage', () {

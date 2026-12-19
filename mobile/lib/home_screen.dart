@@ -9,6 +9,7 @@ import 'core/staff/staff_screen.dart';
 import 'core/widgets.dart';
 import 'modules/attendance/attendance_screen.dart';
 import 'modules/shortage/approvals_screen.dart';
+import 'modules/shortage/orders_screen.dart';
 import 'modules/shortage/report_screen.dart';
 
 /// Outside core because it brings core and the modules together.
@@ -26,11 +27,13 @@ class HomeScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
-          if (role == Role.manager) ...const [
-            _ReportCard(),
-            SizedBox(height: 12),
-            ApprovalsCard(),
-            SizedBox(height: 12),
+          if (role == Role.manager) ...[
+            const _ReportCard(),
+            const SizedBox(height: 12),
+            const ApprovalsCard(),
+            const SizedBox(height: 12),
+            OrdersCard(branchName: membership.branchName),
+            const SizedBox(height: 12),
           ],
           GridView(
             shrinkWrap: true,
@@ -46,7 +49,7 @@ class HomeScreen extends StatelessWidget {
                 icon: Icons.event_available,
                 color: const Color(0xFF1769AA),
                 title: 'Kim çalıştı?',
-                text: 'Günlük çalışan listesi',
+                text: 'Gün, hafta, ay',
                 screen: AttendanceScreen(canEdit: role == Role.manager),
               ),
               _Item(
