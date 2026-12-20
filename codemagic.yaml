@@ -28,3 +28,27 @@ workflows:
     artifacts:
       - mobile/build/ios/iphonesimulator/Runner.app
       - mobile/build/ios/start.png
+
+  ios-unsigned:
+    name: iPhone test build (unsigned)
+    instance_type: mac_mini_m2
+    max_build_duration: 40
+    environment:
+      flutter: 3.50.3
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Build for the iPhone
+        script: |
+          cd mobile
+          flutter pub get
+          flutter build ios --release --no-codesign --dart-define=API_URL=https://branchops-api.onrender.com
+      - name: Pack the app as an ipa, to be signed by Sideloadly
+        script: |
+          set -e
+          cd mobile/build/ios
+          mkdir Payload
+          cp -R iphoneos/Runner.app Payload/
+          zip -qry KafeOps-unsigned.ipa Payload
+    artifacts:
+      - mobile/build/ios/KafeOps-unsigned.ipa
