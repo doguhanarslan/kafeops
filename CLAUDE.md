@@ -26,7 +26,9 @@ Solo developer (Kaan). Goal: working product used daily in a pilot branch (Coffe
 - Flutter 3.50.3. Build the app with `--dart-define=API_URL=https://branchops-api.onrender.com`.
   - Android: `flutter build apk --release --dart-define=...`, handed over as KafeOps-test-N.apk.
   - iOS: no Apple Developer account yet. On a Mac: Xcode, free Personal Team, `flutter run --release --dart-define=...` by cable; the install expires after 7 days.
-- iOS has no push yet: main.dart skips Firebase on iOS until GoogleService-Info.plist, an APNs key and the push capability are set up (needs the paid account).
+- iOS push: Firebase runs on iOS (ios/Runner/GoogleService-Info.plist). Pushes still need an APNs key uploaded to Firebase (needs the paid account).
+  - The push entitlement (Runner.entitlements) is set for simulator builds only, because the free Personal Team cannot sign it for an iPhone. With the paid account, set CODE_SIGN_ENTITLEMENTS for all builds and use `production` for App Store builds.
+  - Test on the simulator without Firebase: `xcrun simctl push booted com.kaanavdan.branchops payload.apns`. The payload needs `gcm.message_id` next to `aps`, or the open app ignores it.
 - codemagic.yaml: cloud macOS builds, started by hand (personal account, 250 free minutes a month).
 
 ## Repo layout
