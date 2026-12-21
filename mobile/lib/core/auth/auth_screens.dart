@@ -25,6 +25,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) => FormPage(
+    decorated: true,
     children: [
       const SizedBox(height: 32),
       Align(
@@ -74,6 +75,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   @override
   Widget build(BuildContext context) => FormPage(
     title: 'Hesap oluştur',
+    decorated: true,
     children: [
       TextFormField(
         controller: _name,

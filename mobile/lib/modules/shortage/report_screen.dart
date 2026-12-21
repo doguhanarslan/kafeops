@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/catalog/catalog.dart';
 import '../../core/catalog/category_style.dart';
+import '../../core/coffee.dart';
 import '../../core/models.dart';
 import '../../core/widgets.dart';
 import 'report_sheet.dart';
@@ -10,9 +11,8 @@ import 'shortage.dart';
 
 /// Made to report a shortage within seconds: tap a product, then tap how bad it is.
 class ReportScreen extends ConsumerStatefulWidget {
-  const ReportScreen({super.key, required this.title, this.actions, this.floatingActionButton});
-  final Widget title;
-  final List<Widget>? actions;
+  const ReportScreen({super.key, required this.appBar, this.floatingActionButton});
+  final PreferredSizeWidget appBar;
   final Widget? floatingActionButton;
 
   @override
@@ -60,7 +60,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: widget.title, actions: widget.actions),
+    appBar: widget.appBar,
     floatingActionButton: widget.floatingActionButton,
     body: AsyncList(value: ref.watch(reportBoardProvider), onRefresh: _refresh, builder: _board),
   );
@@ -116,7 +116,9 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                   itemBuilder: (_, index) {
                     final product = products[index];
                     final open = board.open[product.id];
-                    return _Tile(product: product, open: open, onTap: () => _report(product, open));
+                    final tile = _Tile(product: product, open: open, onTap: () => _report(product, open));
+                    // Only the first screenful comes in one by one; later tiles are there when scrolled to.
+                    return index < 12 ? Appear(key: ValueKey(product.id), index: index, child: tile) : tile;
                   },
                 ),
         ),
@@ -135,46 +137,44 @@ class _Tile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final level = open?.level;
-    return Card(
+    return PressCard(
       color: level?.background,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Row(
-                  spacing: 10,
-                  children: [
-                    level == null
-                        ? CategoryIcon(product.category)
-                        : IconCircle(icon: level.icon, color: level.foreground),
-                    Expanded(
-                      child: Text(
-                        product.name,
-                        maxLines: open == null ? 3 : 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontSize: 15,
-                          height: 1.25,
-                          color: level?.foreground,
-                        ),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Row(
+                spacing: 10,
+                children: [
+                  level == null
+                      ? CategoryIcon(product.category)
+                      : IconCircle(icon: level.icon, color: level.foreground),
+                  Expanded(
+                    child: Text(
+                      product.name,
+                      maxLines: open == null ? 3 : 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontSize: 15,
+                        height: 1.25,
+                        color: level?.foreground,
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              if (open case final open?)
-                Text(
-                  '${open.level.label} · ${open.status.label}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(color: level?.foreground),
-                ),
-            ],
-          ),
+            ),
+            if (open case final open?)
+              Text(
+                '${open.level.label} · ${open.status.label}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(color: level?.foreground),
+              ),
+          ],
         ),
       ),
     );

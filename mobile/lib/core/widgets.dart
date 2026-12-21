@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
+import 'coffee.dart';
 
 String errorText(Object error) => switch (error is ApiException ? error.code : '') {
   'network' => 'Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.',
@@ -73,21 +74,45 @@ class _SubmitButtonState extends State<SubmitButton> {
 
 /// Scrollable form page with evenly spaced fields.
 class FormPage extends StatelessWidget {
-  const FormPage({super.key, this.title, this.actions, required this.children});
+  const FormPage({super.key, this.title, this.actions, this.decorated = false, required this.children});
   final String? title;
   final List<Widget>? actions;
+
+  /// Beans in the corner, and the fields come in one by one. For the login and sign-up screens.
+  final bool decorated;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: title == null && actions == null ? null : AppBar(title: Text(title ?? ''), actions: actions),
-    body: SafeArea(
-      child: Form(
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [for (final child in children) Padding(padding: const EdgeInsets.only(bottom: 16), child: child)],
+    body: Stack(
+      children: [
+        if (decorated)
+          Positioned(
+            top: 0,
+            right: 0,
+            width: 240,
+            height: 300,
+            child: BeanPattern(
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.07),
+              cut: Theme.of(context).colorScheme.surface,
+            ),
+          ),
+        SafeArea(
+          child: Form(
+            child: ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
+                for (final (index, child) in children.indexed)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: decorated ? Appear(index: index, child: child) : child,
+                  ),
+              ],
+            ),
+          ),
         ),
-      ),
+      ],
     ),
   );
 }
@@ -102,7 +127,7 @@ class AsyncList<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) => value.when(
     skipLoadingOnReload: true,
-    loading: () => const Center(child: CircularProgressIndicator()),
+    loading: () => const Center(child: BeanSpinner()),
     error: (error, _) => ErrorRetry(error: error, onRetry: onRefresh),
     data: (data) => RefreshIndicator(onRefresh: () => tryRun(context, onRefresh), child: builder(data)),
   );
@@ -181,14 +206,44 @@ class EmptyList extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(40),
-    children: [
-      Icon(icon, size: 56, color: Theme.of(context).colorScheme.outline),
-      const SizedBox(height: 16),
-      Text(text, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyLarge),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return ListView(
+      padding: const EdgeInsets.all(40),
+      children: [
+        Appear(
+          child: Column(
+            spacing: 20,
+            children: [
+              // The icon in a cup-coloured circle with a few beans around it.
+              SizedBox.square(
+                dimension: 132,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    CircleAvatar(
+                      radius: 50,
+                      backgroundColor: colors.primaryContainer,
+                      child: Icon(icon, size: 44, color: colors.primary),
+                    ),
+                    const Positioned(top: 4, right: 10, child: CoffeeBean(size: 22, angle: 0.6)),
+                    const Positioned(bottom: 10, left: 4, child: CoffeeBean(size: 18, angle: -0.5)),
+                    const Positioned(bottom: 0, right: 22, child: CoffeeBean(size: 13, angle: 1.9)),
+                  ],
+                ),
+              ),
+              Text(
+                text,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyLarge?.copyWith(color: colors.onSurfaceVariant),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// One row of filters that scrolls sideways; exactly one is selected.

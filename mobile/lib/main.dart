@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/auth/auth_screens.dart';
 import 'core/auth/onboarding_screens.dart';
+import 'core/coffee.dart';
 import 'core/config.dart';
 import 'core/push.dart';
 import 'core/session.dart';
@@ -73,10 +74,10 @@ class Root extends ConsumerWidget {
       }
     });
 
-    return ref
+    final screen = ref
         .watch(sessionProvider)
         .when(
-          loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
+          loading: () => const Scaffold(body: Center(child: BeanSpinner())),
           error: (error, _) => Scaffold(
             body: ErrorRetry(error: error, onRetry: () => ref.invalidate(sessionProvider)),
           ),
@@ -87,6 +88,11 @@ class Root extends ConsumerWidget {
             _Stage.active => HomeScreen(membership: session!.active!),
           },
         );
+    // Fades from one stage to the next, for example from login to home.
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 350),
+      child: KeyedSubtree(key: ValueKey(screen.runtimeType), child: screen),
+    );
   }
 
   static _Stage _stage(Session? session) {

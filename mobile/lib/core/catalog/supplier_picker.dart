@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../coffee.dart';
 import '../models.dart';
 import '../widgets.dart';
 import 'catalog.dart';
@@ -23,7 +24,7 @@ class _SupplierPicker extends ConsumerWidget {
       .watch(suppliersProvider)
       .when(
         skipLoadingOnReload: true,
-        loading: () => const SizedBox(height: 200, child: Center(child: CircularProgressIndicator())),
+        loading: () => const SizedBox(height: 200, child: Center(child: BeanSpinner())),
         error: (error, _) => ErrorRetry(error: error, onRetry: () => ref.invalidate(suppliersProvider)),
         data: (suppliers) => ListView(
           shrinkWrap: true,

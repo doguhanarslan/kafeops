@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'core/auth/onboarding_screens.dart';
 import 'core/catalog/products_screen.dart';
 import 'core/catalog/suppliers_screen.dart';
+import 'core/coffee.dart';
 import 'core/models.dart';
 import 'core/staff/join_code_screen.dart';
 import 'core/staff/staff_screen.dart';
@@ -24,8 +25,7 @@ class HomeScreen extends StatelessWidget {
     final role = membership.role;
     if (role == Role.staff) {
       return ReportScreen(
-        title: _BranchTitle(membership),
-        actions: const [LogOutButton()],
+        appBar: homeBar(context, title: _BranchTitle(membership), actions: const [LogOutButton()]),
         floatingActionButton: FloatingActionButton.extended(
           onPressed: () => _open(context, const RecordWasteScreen()),
           icon: const Icon(Icons.delete_outline),
@@ -35,16 +35,16 @@ class HomeScreen extends StatelessWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(title: _BranchTitle(membership), actions: const [LogOutButton()]),
+      appBar: homeBar(context, title: _BranchTitle(membership), actions: const [LogOutButton()]),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: [
           if (role == Role.manager) ...[
-            const _ReportCard(),
+            const Appear(child: _ReportCard()),
             const SizedBox(height: 12),
-            const ApprovalsCard(),
+            const Appear(index: 1, child: ApprovalsCard()),
             const SizedBox(height: 12),
-            OrdersCard(branchName: membership.branchName),
+            Appear(index: 2, child: OrdersCard(branchName: membership.branchName)),
             const SizedBox(height: 12),
           ],
           GridView(
@@ -57,48 +57,51 @@ class HomeScreen extends StatelessWidget {
               crossAxisSpacing: 12,
             ),
             children: [
-              _Item(
-                icon: Icons.event_available,
-                color: const Color(0xFF1769AA),
-                title: 'Kim çalıştı?',
-                text: 'Gün, hafta, ay',
-                screen: AttendanceScreen(canEdit: role == Role.manager),
-              ),
-              _Item(
-                icon: Icons.delete_outline,
-                color: const Color(0xFFB3261E),
-                title: 'Zayi',
-                text: 'Ne kadar, neden?',
-                screen: WasteScreen(canEdit: role == Role.manager),
-              ),
-              _Item(
-                icon: Icons.group,
-                color: const Color(0xFF6750A4),
-                title: 'Personel',
-                text: 'Onayla, ekibi yönet',
-                screen: StaffScreen(myRole: role),
-              ),
-              const _Item(
-                icon: Icons.coffee,
-                color: Color(0xFF6F4E37),
-                title: 'Ürünler',
-                text: 'Ürün listesini düzenle',
-                screen: ProductsScreen(),
-              ),
-              const _Item(
-                icon: Icons.local_shipping,
-                color: Color(0xFFB4541A),
-                title: 'Tedarikçiler',
-                text: 'Kimden alıyorsun?',
-                screen: SuppliersScreen(),
-              ),
-              const _Item(
-                icon: Icons.key,
-                color: Color(0xFF8A6D00),
-                title: 'Katılım kodu',
-                text: 'Ekibini davet et',
-                screen: JoinCodeScreen(),
-              ),
+              for (final (index, item) in [
+                _Item(
+                  icon: Icons.event_available,
+                  color: const Color(0xFF1769AA),
+                  title: 'Kim çalıştı?',
+                  text: 'Gün, hafta, ay',
+                  screen: AttendanceScreen(canEdit: role == Role.manager),
+                ),
+                _Item(
+                  icon: Icons.delete_outline,
+                  color: const Color(0xFFB3261E),
+                  title: 'Zayi',
+                  text: 'Ne kadar, neden?',
+                  screen: WasteScreen(canEdit: role == Role.manager),
+                ),
+                _Item(
+                  icon: Icons.group,
+                  color: const Color(0xFF6750A4),
+                  title: 'Personel',
+                  text: 'Onayla, ekibi yönet',
+                  screen: StaffScreen(myRole: role),
+                ),
+                const _Item(
+                  icon: Icons.coffee,
+                  color: Color(0xFF6F4E37),
+                  title: 'Ürünler',
+                  text: 'Ürün listesini düzenle',
+                  screen: ProductsScreen(),
+                ),
+                const _Item(
+                  icon: Icons.local_shipping,
+                  color: Color(0xFFB4541A),
+                  title: 'Tedarikçiler',
+                  text: 'Kimden alıyorsun?',
+                  screen: SuppliersScreen(),
+                ),
+                const _Item(
+                  icon: Icons.key,
+                  color: Color(0xFF8A6D00),
+                  title: 'Katılım kodu',
+                  text: 'Ekibini davet et',
+                  screen: JoinCodeScreen(),
+                ),
+              ].indexed)
+                Appear(index: index + 3, child: item),
             ],
           ),
         ],
@@ -121,7 +124,9 @@ class _BranchTitle extends StatelessWidget {
         children: [
           TextSpan(
             text: '  ${membership.branchName}',
-            style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: DefaultTextStyle.of(context).style.color?.withValues(alpha: 0.7),
+            ),
           ),
         ],
       ),
@@ -150,7 +155,7 @@ class _ReportCard extends StatelessWidget {
         title: const Text('Eksik ürün bildir', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
         subtitle: const Text('Azalan veya biten ürünü seç'),
         trailing: const Icon(Icons.chevron_right),
-        onTap: () => _open(context, const ReportScreen(title: Text('Eksik ürün bildir'))),
+        onTap: () => _open(context, ReportScreen(appBar: AppBar(title: const Text('Eksik ürün bildir')))),
       ),
     );
   }
@@ -167,25 +172,23 @@ class _Item extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
-      child: InkWell(
-        onTap: () => _open(context, screen),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              IconCircle(icon: icon, color: color),
-              const Spacer(),
-              Text(title, maxLines: 1, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-              Text(
-                text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-              ),
-            ],
-          ),
+    return PressCard(
+      onTap: () => _open(context, screen),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            IconCircle(icon: icon, color: color),
+            const Spacer(),
+            Text(title, maxLines: 1, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+            Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+          ],
         ),
       ),
     );
